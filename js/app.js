@@ -12,7 +12,7 @@ const { FavHighlight } = window.App.FavHighlight;
 const { BlockFavorites } = window.App.BlockFavorites;
 const { UnicodeArt } = window.App.Art;
 const { ArtLists } = window.App.ArtLists;
-const { ArtPatterns, sanitizeName: sanitizePatternName } = window.App.ArtPatterns;
+const { ArtPatterns } = window.App.ArtPatterns;
 const PatternEngine = window.App.ArtPatterns.Engine;
 const { STYLES: CONVERT_STYLES } = window.App.Convert;
 const UrlState = window.App.UrlState;
@@ -270,7 +270,7 @@ async function main() {
     const pat = artPatterns.find(id);
     if (!pat) return [];
     const items = [
-      { label: '📝 編集', onClick: () => openPatternEditModal(pat) },
+      { label: '📝 編集', onClick: () => patternEditModal.open(pat) },
       { label: '⧉ 複製', onClick: () => artPatterns.duplicate(id) },
     ];
     if (patternIsEffect(pat)) {
@@ -303,82 +303,7 @@ async function main() {
   renderPatternBoard();
 
   // ---- パターン編集モーダル ----------------------------------------------
-  const patternEditModal = $('#pattern-edit-modal');
-  const patternEditHeading = $('#pattern-edit-heading');
-  const patternNameInput = $('#pattern-name-input');
-  const patternBodyInput = $('#pattern-body-input');
-  const patternModeRow = $('#pattern-mode-row');
-  const patternModeOpts = patternModeRow.querySelectorAll('.pattern-mode-opt');
-  const patternPreviewSample = $('#pattern-preview-sample');
-  const patternPreviewOut = $('#pattern-preview-out');
-  let patternEditingId = null;
-  let patternEditMode = 'whole';
-
-  // Resolves {自分の名前} against the *editing* body text (not the stored
-  // one), so a self-recursive pattern previews its unsaved edits live.
-  function patternEditResolver() {
-    const editingName = sanitizePatternName(patternNameInput.value);
-    return (name) => (editingName && name === editingName
-      ? patternBodyInput.value
-      : artPatterns.bodyByName(name));
-  }
-
-  function renderPatternEditPreview() {
-    const body = patternBodyInput.value;
-    const resolve = patternEditResolver();
-    const isFx = body ? PatternEngine.needsInput(body, resolve) : false;
-    // 適用単位/サンプル入力は技にしか意味がないので、生成パターンでは薄く無効化
-    patternModeRow.classList.toggle('disabled', !isFx);
-    patternPreviewSample.hidden = !isFx;
-    if (!body) { patternPreviewOut.textContent = ''; return; }
-    const r = isFx
-      ? PatternEngine.applyToText(body, resolve, patternPreviewSample.value || 'あ', patternEditMode)
-      : PatternEngine.expand(body, resolve);
-    patternPreviewOut.textContent = r.text + (r.truncated ? ' …' : '');
-  }
-
-  function setPatternEditMode(mode) {
-    patternEditMode = mode;
-    patternModeOpts.forEach((o) => o.classList.toggle('active', o.dataset.patternMode === mode));
-    renderPatternEditPreview();
-  }
-
-  function openPatternEditModal(pat) {
-    patternEditingId = pat ? pat.id : null;
-    patternEditHeading.textContent = pat ? 'パターンを編集' : '新しいパターン';
-    patternNameInput.value = pat ? pat.name : '';
-    patternBodyInput.value = pat ? pat.body : '';
-    patternPreviewSample.value = 'あいう';
-    setPatternEditMode(pat ? pat.mode : 'whole'); // renders the preview too
-    patternEditModal.hidden = false;
-    (pat ? patternBodyInput : patternNameInput).focus();
-  }
-
-  function closePatternEditModal() {
-    patternEditModal.hidden = true;
-    patternEditingId = null;
-  }
-
-  patternModeOpts.forEach((o) => o.addEventListener('click', () => setPatternEditMode(o.dataset.patternMode)));
-  for (const el of [patternNameInput, patternBodyInput, patternPreviewSample])
-    el.addEventListener('input', renderPatternEditPreview);
-  $('#pattern-reroll-btn').addEventListener('click', renderPatternEditPreview);
-  $('#pattern-add-btn').addEventListener('click', () => openPatternEditModal(null));
-  $('#pattern-edit-close').addEventListener('click', closePatternEditModal);
-  patternEditModal.querySelector('.modal-backdrop').addEventListener('click', closePatternEditModal);
-  $('#pattern-edit-save').addEventListener('click', () => {
-    const name = sanitizePatternName(patternNameInput.value);
-    const body = patternBodyInput.value;
-    if (!name) { Toast.show('名前を入力してください'); return; }
-    if (!body) { Toast.show('本文が空です'); return; }
-    if (patternEditingId) artPatterns.update(patternEditingId, { name, body, mode: patternEditMode });
-    else artPatterns.add({ name, body, mode: patternEditMode });
-    closePatternEditModal();
-    Toast.show('パターンを保存しました');
-  });
-  document.addEventListener('keydown', (e) => {
-    if (!patternEditModal.hidden && e.key === 'Escape') closePatternEditModal();
-  });
+  const patternEditModal = new window.App.PatternEditModal($('#pattern-edit-modal'), { artPatterns });
 
   // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
   // スタイル数が多いため、プルダウンではなく属性（category）ごとにグループ化した
