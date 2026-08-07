@@ -37,7 +37,7 @@ const PRECACHE_URLS = [
   './js/output.js',
   './js/mylists.js',
   './js/history.js',
-  './js/art.js',
+  './js/artworks.js',
   './js/artlists.js',
   './js/artpatterns.js',
   './js/grid.js',
