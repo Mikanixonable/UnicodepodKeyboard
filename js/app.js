@@ -769,28 +769,9 @@ async function main() {
   }).close;
 
   // ---- mode toggle -------------------------------------------------------
-  const tabs = document.querySelectorAll('.mode-tab');
-  const panels = {
-    all: $('#panel-all'), current: $('#panel-current'),
-    history: $('#panel-history'), fav: $('#panel-fav'), art: $('#panel-art'),
-    convert: $('#panel-convert'),
-  };
-  let currentMode = 'all';
-  const setMode = (mode, updateUrl = true) => {
-    if (!panels[mode]) return;
-    currentMode = mode;
-    tabs.forEach((x) => x.classList.toggle('active', x.dataset.mode === mode));
-    for (const key in panels) panels[key].hidden = mode !== key;
-    if (mode === 'all') grid.refreshLayout(true);
-    if (updateUrl) UrlState.set('mode', mode);
-  };
-  tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
-
-  window.addEventListener('hashchange', () => {
-    const mode = UrlState.get('mode');
-    if (mode && mode !== currentMode && panels[mode]) setMode(mode, false);
+  const tabs = new window.App.Tabs({
+    onChange: (mode) => { if (mode === 'all') grid.refreshLayout(true); },
   });
-  setMode(UrlState.get('mode') || 'all');
 
   // Shared Unicode Art link: load the shared text into the output area and
   // land on the Art tab. It's shown, not auto-saved -- the recipient decides
@@ -800,12 +781,12 @@ async function main() {
     onReceive: (text) => {
       output.insert(text);
       for (const cp of distinctCodepoints(text)) history.record(cp);
-      setMode('art');
+      tabs.setMode('art');
     },
   });
 
   revealInAll = (cp, flash = true) => {
-    setMode('all');
+    tabs.setMode('all');
     modal.close();
     grid.scrollToCp(cp, flash);
   };
