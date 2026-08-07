@@ -18,8 +18,7 @@ const PatternEngine = window.App.ArtPatterns.Engine;
 const { STYLES: CONVERT_STYLES } = window.App.Convert;
 const UrlState = window.App.UrlState;
 const { escapeHtml, bindLongPressMenu, distinctCodepoints, copyText: copyTextToClipboard, nextListName: nextMylistName } = window.App.Util;
-
-const TOAST_MS = 1800;
+const Toast = window.App.Toast;
 
 async function main() {
   await D.loadCore();
@@ -27,14 +26,7 @@ async function main() {
   const $ = (s) => document.querySelector(s);
 
   // ---- toast -------------------------------------------------------------
-  const toastEl = $('#toast');
-  let toastTimer;
-  const showToast = (msg) => {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), TOAST_MS);
-  };
+  Toast.init($('#toast'));
 
   // ---- stores --------------------------------------------------------
   // Created before OutputArea: its onChange fires synchronously during
@@ -60,8 +52,8 @@ async function main() {
   // ---- output area -------------------------------------------------------
   const output = new OutputArea($('#output'), {
     countEl: $('#count'),
-    onCopyDone: () => showToast('コピーしました'),
-    onPasteFail: () => showToast('クリップボードを読み取れませんでした（Cmd/Ctrl+V で貼付けてください）'),
+    onCopyDone: () => Toast.show('コピーしました'),
+    onPasteFail: () => Toast.show('クリップボードを読み取れませんでした（Cmd/Ctrl+V で貼付けてください）'),
     onChange: drawCurrent,
   });
 
@@ -91,7 +83,7 @@ async function main() {
           if (mode === 'add') mylists.addTo(list.id, cp);
           else mylists.removeFrom(list.id, cp);
         }
-        showToast(mode === 'add' ? `${cps.length} 文字を追加しました` : `${cps.length} 文字を削除しました`);
+        Toast.show(mode === 'add' ? `${cps.length} 文字を追加しました` : `${cps.length} 文字を削除しました`);
       },
     }));
     openMenu(x, y, items, { align });
@@ -142,7 +134,7 @@ async function main() {
     onInsert: insert,
     onReveal: (cp) => revealInAll && revealInAll(cp),
     onAddMenu: (cp, rect) => openMyListMenu(cp, rect.left + rect.width / 2, rect.bottom + 8),
-    onCopyDone: () => showToast('コピーしました'),
+    onCopyDone: () => Toast.show('コピーしました'),
     mylists,
   });
   const header = new BlockHeader($('#block-header'), {
@@ -331,10 +323,10 @@ async function main() {
   artEditModal.querySelector('.modal-backdrop').addEventListener('click', closeArtEditModal);
   $('#art-edit-save').addEventListener('click', () => {
     const text = artEditTextarea.value;
-    if (!text) { showToast('内容が空です'); return; }
+    if (!text) { Toast.show('内容が空です'); return; }
     art.editText(artEditingId, text);
     closeArtEditModal();
-    showToast('作品を更新しました');
+    Toast.show('作品を更新しました');
   });
   document.addEventListener('keydown', (e) => {
     if (!artEditModal.hidden && e.key === 'Escape') closeArtEditModal();
@@ -354,7 +346,7 @@ async function main() {
         label: '🔗 共有用リンクをコピー',
         onClick: async () => {
           const ok = await copyTextToClipboard(buildArtShareUrl(work.text));
-          showToast(ok ? '共有用リンクをコピーしました' : 'リンクのコピーに失敗しました');
+          Toast.show(ok ? '共有用リンクをコピーしました' : 'リンクのコピーに失敗しました');
         },
       },
     ];
@@ -471,9 +463,9 @@ async function main() {
 
   $('#save-art-btn').addEventListener('click', () => {
     const text = output.ta.value;
-    if (!text) { showToast('出力部が空です'); return; }
+    if (!text) { Toast.show('出力部が空です'); return; }
     art.add(text);
-    showToast('作品を保存しました');
+    Toast.show('作品を保存しました');
   });
 
   // ---- パターン工房 (pattern studio: generators & 技 in the Art tab) -----
@@ -558,15 +550,15 @@ async function main() {
     const hasSel = ta.selectionStart !== ta.selectionEnd;
     const start = hasSel ? ta.selectionStart : 0;
     const target = hasSel ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
-    if (!target) { showToast('出力部が空です'); return; }
+    if (!target) { Toast.show('出力部が空です'); return; }
     const { text, truncated } = PatternEngine.applyToText(pat.body, resolvePatternBody, target, mode);
-    if (!text) { showToast('適用結果が空です'); return; }
+    if (!text) { Toast.show('適用結果が空です'); return; }
     if (!hasSel) ta.setSelectionRange(0, ta.value.length);
     output.insert(text);
     ta.setSelectionRange(start, start + text.length);
     output.updateFakeCaret();
     for (const cp of distinctCodepoints(text)) history.record(cp);
-    showToast(truncated ? '長すぎるため途中で打ち切りました' : `技「${pat.name}」を適用しました`);
+    Toast.show(truncated ? '長すぎるため途中で打ち切りました' : `技「${pat.name}」を適用しました`);
   }
 
   function activatePattern(id) {
@@ -574,10 +566,10 @@ async function main() {
     if (!pat) return;
     if (patternIsEffect(pat)) { applyPatternToOutput(pat, pat.mode); return; }
     const { text, truncated } = PatternEngine.expand(pat.body, resolvePatternBody);
-    if (!text) { showToast('展開結果が空です'); return; }
+    if (!text) { Toast.show('展開結果が空です'); return; }
     output.insert(text);
     for (const cp of distinctCodepoints(text)) history.record(cp);
-    if (truncated) showToast('長すぎるため展開を途中で打ち切りました');
+    if (truncated) Toast.show('長すぎるため展開を途中で打ち切りました');
   }
 
   function patternMenuItems(id) {
@@ -599,9 +591,9 @@ async function main() {
         label: '🎨 展開して作品に保存',
         onClick: () => {
           const { text } = PatternEngine.expand(pat.body, resolvePatternBody);
-          if (!text) { showToast('展開結果が空です'); return; }
+          if (!text) { Toast.show('展開結果が空です'); return; }
           art.add(text, pat.name);
-          showToast('作品として保存しました');
+          Toast.show('作品として保存しました');
         },
       });
     }
@@ -683,12 +675,12 @@ async function main() {
   $('#pattern-edit-save').addEventListener('click', () => {
     const name = sanitizePatternName(patternNameInput.value);
     const body = patternBodyInput.value;
-    if (!name) { showToast('名前を入力してください'); return; }
-    if (!body) { showToast('本文が空です'); return; }
+    if (!name) { Toast.show('名前を入力してください'); return; }
+    if (!body) { Toast.show('本文が空です'); return; }
     if (patternEditingId) artPatterns.update(patternEditingId, { name, body, mode: patternEditMode });
     else artPatterns.add({ name, body, mode: patternEditMode });
     closePatternEditModal();
-    showToast('パターンを保存しました');
+    Toast.show('パターンを保存しました');
   });
   document.addEventListener('keydown', (e) => {
     if (!patternEditModal.hidden && e.key === 'Escape') closePatternEditModal();
@@ -752,20 +744,20 @@ async function main() {
 
   $('#convert-run-btn').addEventListener('click', () => {
     const text = convertInput.value;
-    if (!text) { showToast('変換前の文字列が空です'); return; }
+    if (!text) { Toast.show('変換前の文字列が空です'); return; }
     convertOutput.value = currentConvertStyle().convert(text);
   });
   $('#convert-copy-btn').addEventListener('click', async () => {
-    if (!convertOutput.value) { showToast('変換後の文字列が空です'); return; }
+    if (!convertOutput.value) { Toast.show('変換後の文字列が空です'); return; }
     const ok = await copyTextToClipboard(convertOutput.value);
-    showToast(ok ? 'コピーしました' : 'コピーに失敗しました');
+    Toast.show(ok ? 'コピーしました' : 'コピーに失敗しました');
   });
   $('#convert-insert-btn').addEventListener('click', () => {
     const text = convertOutput.value;
-    if (!text) { showToast('変換後の文字列が空です'); return; }
+    if (!text) { Toast.show('変換後の文字列が空です'); return; }
     output.insert(text);
     for (const cp of distinctCodepoints(text)) history.record(cp);
-    showToast('出力部へ挿入しました');
+    Toast.show('出力部へ挿入しました');
   });
 
   // ---- font toggle (system glyphs vs installed Noto fonts) --------------
