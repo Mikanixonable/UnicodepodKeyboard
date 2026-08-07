@@ -145,17 +145,22 @@
 
 ## 11. 実装対応
 
-- `OutputArea`: 出力部。
-- `Grid`: 符号表グリッド。
-- `BlockHeader`: ブロック名ヘッダー。
-- `DetailModal`: 文字詳細。
-- `MyLists`: マイリスト群。
-- `History`: 入力履歴。
-- `UnicodeArt` / `ArtLists`: Unicode Art の作品とそのマイリスト。
-- `ArtPatterns`: パターン工房。パターン定義の保存と展開エンジン。
-- `Convert`: 文字変換タブの変換スタイル定義。
-- `Menu`: コンテキストメニュー。
-- `app.js`: 結線、モード切替、同期。
+- `OutputArea`（js/output.js）: 出力部。
+- `Grid`（js/grid.js）: 符号表グリッド。
+- `BlockHeader`（js/blockheader.js） / `BlockSidebar`（js/blocksidebar.js） / `Legend`（js/legend.js）: ブロック名ヘッダー・右メニュー欄のブロック一覧・色分け凡例。
+- `DetailModal`（js/modal.js）: 文字詳細。
+- `Board`（js/board.js）: 符号表以外の各パネル（入力内容・入力履歴・マイリスト・Unicode Art タイル・パターン工房タイル）に共通の文字/タイル描画・長押し/右クリック処理。
+- `MyLists`（js/mylists.js）: マイリスト群。
+- `History`（js/history.js）: 入力履歴。
+- `UnicodeArt`（js/artworks.js） / `ArtLists`（js/artlists.js）: Unicode Art の作品とそのマイリスト。
+- `ArtPatterns`（js/artpatterns.js）: パターン工房。パターン定義の保存と展開エンジン。
+- `modal_art.js` / `modal_pattern.js`: Unicode Art 作品編集モーダル・パターン編集モーダル。
+- `panel_current.js` / `panel_history.js` / `panel_mylist.js` / `panel_art.js` / `panel_pattern.js` / `panel_convert.js`: 各タブのパネル本体。
+- `Convert`（js/convert.js）: 文字変換タブの変換スタイル定義。
+- `Menu`（js/menu.js）: コンテキストメニュー。`MyListMenu`（js/mylistmenu.js）: マイリスト追加/削除メニューの構築。
+- `Inserter`（js/inserter.js）: 出力部への挿入＋履歴記録の唯一の実装。
+- `Toast`（js/toast.js）: トースト通知。`ArtShare`（js/artshare.js）: Unicode Art の共有 URL。
+- `app.js`: 結線のみを行うエントリーポイント。モード切替は `Tabs`（js/tabs.js）、出力欄と各ボードの同期は `app.js` からの購読配線で行う。
 
 ## 12. 変更時の方針
 
