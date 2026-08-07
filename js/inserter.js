@@ -37,6 +37,6 @@ class Inserter {
 }
 
 window.App = window.App || {};
-window.App.Inserter = Inserter;
+window.App.Inserter = { Inserter };
 
 })();

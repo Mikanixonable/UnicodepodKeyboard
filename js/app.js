@@ -13,13 +13,14 @@ const { ColorMode } = window.App.ColorMode;
 const { FavHighlight } = window.App.FavHighlight;
 const { BlockFavorites } = window.App.BlockFavorites;
 const { UnicodeArt } = window.App.Artworks;
+const { Inserter } = window.App.Inserter;
 const { ArtLists } = window.App.ArtLists;
 const { ArtPatterns } = window.App.ArtPatterns;
 const Toast = window.App.Toast;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
 const {
-  CurrentPanel, HistoryPanel, MyListPanel, Inserter,
+  CurrentPanel, HistoryPanel, MyListPanel,
   OutputBar, ArtEditModal, ArtPanel, PatternEditModal, PatternPanel, ConvertPanel,
   DisplaySettings, MobileLayout, Tabs,
 } = window.App;
