@@ -1,6 +1,6 @@
 (function () {
 
-const CharBoard = window.App.CharBoard;
+const Board = window.App.Board;
 const { escapeHtml, nextListName } = window.App.Util;
 
 // 「マイリスト」タブ: リスト選択・作成・名前変更・削除・文字ボード描画。
@@ -38,7 +38,7 @@ window.App.MyListPanel = class MyListPanel {
       mylists.removeList(active.id);
     });
 
-    CharBoard.bind(this.favBoard, onInsert, (cp) => [
+    Board.bindChars(this.favBoard, onInsert, (cp) => [
       { label: '詳細を表示', onClick: () => onDetail(cp) },
       { label: '符号表', onClick: () => onReveal(cp) },
       { label: '← 前へ移動', onClick: () => mylists.move(cp, -1) },
@@ -64,10 +64,10 @@ window.App.MyListPanel = class MyListPanel {
 
   // false: every item shown here is already a member of whichever list is
   // active (お気に入り or another マイリスト), so highlighting them all
-  // would just be noise -- see CharBoard.render's `highlight` param.
+  // would just be noise -- see Board.renderChars's `highlight` param.
   drawFav() {
     const { mylists, colorMode } = this.deps;
-    CharBoard.render(this.favBoard, mylists.activeList.items, {
+    Board.renderChars(this.favBoard, mylists.activeList.items, {
       mylists, colorMode,
       emptyHtml: `${mylists.activeLabel} はまだありません。<br>文字を右クリック（または長押し）して「${mylists.activeLabel}に追加」してください。`,
       highlight: false,

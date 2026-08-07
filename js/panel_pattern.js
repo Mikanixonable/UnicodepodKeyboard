@@ -1,7 +1,7 @@
 (function () {
 
 const Toast = window.App.Toast;
-const TileBoard = window.App.TileBoard;
+const Board = window.App.Board;
 const PatternEngine = window.App.ArtPatterns.Engine;
 
 const PATTERN_MODE_LABELS = { whole: '全体', char: '1文字ごと', line: '行ごと' };
@@ -133,7 +133,7 @@ window.App.PatternPanel = class PatternPanel {
       return items;
     };
 
-    TileBoard.bind(patternBoard, '.pattern-tile[data-pattern-id]', 'patternId', activatePattern, patternMenuItems);
+    Board.bindTiles(patternBoard, '.pattern-tile[data-pattern-id]', 'patternId', activatePattern, patternMenuItems);
     artPatterns.subscribe(renderPatternBoard);
     renderPatternBoard();
   }

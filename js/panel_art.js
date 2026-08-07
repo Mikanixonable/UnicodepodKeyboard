@@ -1,14 +1,14 @@
 (function () {
 
 const Toast = window.App.Toast;
-const TileBoard = window.App.TileBoard;
+const Board = window.App.Board;
 const ArtShare = window.App.ArtShare;
 const { openMenu } = window.App.Menu;
 const { escapeHtml, distinctCodepoints, copyText, nextListName } = window.App.Util;
 
 // Unicode Art tiles: each is a saved whole-string snapshot of the output
 // area (not per-codepoint like the other boards), so it gets its own
-// render/bind rather than reusing CharBoard.render/CharBoard.bind -- but the
+// render/bind rather than reusing Board.renderChars/Board.bindChars -- but the
 // *interaction* (tap to insert, long-press/right-click for a menu of
 // secondary actions) matches every other board in the app for consistency,
 // rather than a scattering of small corner buttons.
@@ -144,7 +144,7 @@ window.App.ArtPanel = class ArtPanel {
       renderArtBoard(artBoard, items,
         `${list ? list.name : 'マイリスト'} はまだありません。<br>作品を長押し（または右クリック）して追加してください。`);
     };
-    TileBoard.bind(artBoard, '.art-tile[data-art-id]', 'artId', insertArt, artMenuItems);
+    Board.bindTiles(artBoard, '.art-tile[data-art-id]', 'artId', insertArt, artMenuItems);
 
     // Named so both the desktop buttons and the mobile "マイリスト操作" combined
     // menu (see #art-mylist-menu-btn below) can share the same logic.
