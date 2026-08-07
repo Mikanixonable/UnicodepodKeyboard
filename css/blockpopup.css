@@ -1,0 +1,108 @@
+/* block picker: full-screen modal (not an anchored dropdown). Sized to
+   roughly match the center content zone's width, and about 70% of the
+   site's height. */
+.block-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+}
+
+.block-pop-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  backdrop-filter: blur(2px);
+}
+
+.block-pop-box {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(96vw, var(--app-width));
+  height: min(90vh, 90dvh);
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+  overflow: hidden;
+}
+
+.block-pop-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 10px 0;
+}
+
+.block-pop-close {
+  flex: none;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.plane-jump {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plane-jump-btn {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: .72rem;
+}
+
+.plane-jump-btn:hover {
+  color: var(--text);
+}
+
+.block-search-wrap {
+  position: relative;
+  margin: 8px;
+}
+
+.block-search {
+  width: 100%;
+  margin: 0;
+  padding: 9px 30px 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.block-search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.block-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--elevated) 70%, transparent);
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
