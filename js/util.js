@@ -115,11 +115,61 @@ function bindLongPressMenu(root, opts) {
   });
 }
 
+// Unique codepoints in a string, in order of first appearance.
+function distinctCodepoints(str) {
+  const seen = new Set();
+  const list = [];
+  for (const ch of str) {
+    const cp = ch.codePointAt(0);
+    if (!seen.has(cp)) { seen.add(cp); list.push(cp); }
+  }
+  return list;
+}
+
+// Same copy-with-fallback approach as OutputArea.copy() (Clipboard API,
+// falling back to a hidden textarea + execCommand for browsers/contexts
+// without clipboard permission).
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+// Lowest unused "<prefix> N" (N starting at 1), checked against actual
+// existing names -- not list count, which counts the built-in お気に入り
+// too and drifts out of sync with the numbering as soon as any list is
+// renamed or deleted, producing suggestions like "マイリスト 2" repeatedly
+// or "マイリスト 2 2" once createList()'s own collision suffix kicks in.
+function nextListName(lists, prefix = 'マイリスト') {
+  const existing = new Set(lists.map((l) => l.name));
+  let n = 1;
+  while (existing.has(`${prefix} ${n}`)) n++;
+  return `${prefix} ${n}`;
+}
+
 window.App = window.App || {};
 window.App.Util = {
   escapeHtml,
   storage: { get: storageGet, set: storageSet, getJson: storageGetJson, setJson: storageSetJson },
   bindLongPressMenu,
+  distinctCodepoints,
+  copyText,
+  nextListName,
 };
 
 })();

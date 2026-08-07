@@ -17,7 +17,7 @@ const { ArtPatterns, sanitizeName: sanitizePatternName } = window.App.ArtPattern
 const PatternEngine = window.App.ArtPatterns.Engine;
 const { STYLES: CONVERT_STYLES } = window.App.Convert;
 const UrlState = window.App.UrlState;
-const { escapeHtml, bindLongPressMenu } = window.App.Util;
+const { escapeHtml, bindLongPressMenu, distinctCodepoints, copyText: copyTextToClipboard, nextListName: nextMylistName } = window.App.Util;
 
 const TOAST_MS = 1800;
 
@@ -846,17 +846,6 @@ async function main() {
   window.__app = { output, mylists, history, grid, header, modal, insert, drawCurrent };
 }
 
-// Unique codepoints in a string, in order of first appearance.
-function distinctCodepoints(str) {
-  const seen = new Set();
-  const list = [];
-  for (const ch of str) {
-    const cp = ch.codePointAt(0);
-    if (!seen.has(cp)) { seen.add(cp); list.push(cp); }
-  }
-  return list;
-}
-
 // Switch the glyph font between the system stack and installed Noto fonts.
 function setupFontToggle() {
   const KEY = 'unicode-app:font:v1';
@@ -951,19 +940,6 @@ function setupResponsiveCount() {
   mq.addEventListener('change', apply);
   apply();
 }
-
-// Lowest unused "マイリスト N" (N starting at 1), checked against actual
-// existing names -- not list count, which counts the built-in お気に入り
-// too and drifts out of sync with the numbering as soon as any list is
-// renamed or deleted, producing suggestions like "マイリスト 2" repeatedly
-// or "マイリスト 2 2" once createList()'s own collision suffix kicks in.
-function nextMylistName(lists) {
-  const existing = new Set(lists.map((l) => l.name));
-  let n = 1;
-  while (existing.has(`マイリスト ${n}`)) n++;
-  return `マイリスト ${n}`;
-}
-
 
 // Render a list of codepoints as a clickable keyboard (mylist / history).
 // `highlight` controls the fav-star box-shadow (see .cell.fav): callers
@@ -1065,30 +1041,6 @@ function buildArtShareUrl(text) {
   params.set('mode', 'art');
   params.set('art', text);
   return `${location.origin}${location.pathname}${location.search}#${params.toString()}`;
-}
-
-// Same copy-with-fallback approach as OutputArea.copy() (Clipboard API,
-// falling back to a hidden textarea + execCommand for browsers/contexts
-// without clipboard permission).
-async function copyTextToClipboard(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      return true;
-    } catch {
-      return false;
-    }
-  }
 }
 
 // Wire tap-to-insert + long-press/right-click menu on a char keyboard.
