@@ -13,12 +13,14 @@ const { BlockFavorites } = window.App.BlockFavorites;
 const { UnicodeArt } = window.App.Art;
 const { ArtLists } = window.App.ArtLists;
 const { ArtPatterns } = window.App.ArtPatterns;
-const UrlState = window.App.UrlState;
-const { bindLongPressMenu, distinctCodepoints } = window.App.Util;
 const Toast = window.App.Toast;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
-const { CurrentPanel, HistoryPanel, MyListPanel, Inserter } = window.App;
+const {
+  CurrentPanel, HistoryPanel, MyListPanel, Inserter,
+  OutputBar, ArtEditModal, ArtPanel, PatternEditModal, PatternPanel, ConvertPanel,
+  DisplaySettings, MobileLayout, Tabs,
+} = window.App;
 
 async function main() {
   await D.loadCore();
@@ -70,7 +72,7 @@ async function main() {
   inserter = new Inserter({ output, history });
 
   // ---- output bar (copy/paste/caret/delete/undo-redo/bulk mylist ops) ----
-  window.App.OutputBar.init({ output, mylists });
+  OutputBar.init({ output, mylists });
 
   // ---- modal, block header, grid ----------------------------------------
   // Shared legend + color-mode toggle (embeds "なし/種類/追加時期" buttons),
@@ -160,36 +162,36 @@ async function main() {
   historyPanel.render();
 
   // ---- Unicode Art edit modal (rewrite a saved work's whole text) --------
-  const artEditModal = new window.App.ArtEditModal($('#art-edit-modal'), { art });
+  const artEditModal = new ArtEditModal($('#art-edit-modal'), { art });
 
   // ---- Unicode Art panel (作品ビュー: ボード描画・タイルメニュー・マイリスト
   // CRUD・作品保存・作品/パターン工房のサブタブ切替) -----------------------
-  const artPanel = new window.App.ArtPanel($('#panel-art'), {
+  const artPanel = new ArtPanel($('#panel-art'), {
     art, artLists, artEditModal, inserter,
     getOutputText: () => output.ta.value,
   });
 
   // ---- パターン編集モーダル ----------------------------------------------
-  const patternEditModal = new window.App.PatternEditModal($('#pattern-edit-modal'), { artPatterns });
+  const patternEditModal = new PatternEditModal($('#pattern-edit-modal'), { artPatterns });
 
   // ---- パターン工房のボード ------------------------------------------------
-  const patternPanel = new window.App.PatternPanel($('#pattern-board'), {
+  const patternPanel = new PatternPanel($('#pattern-board'), {
     artPatterns, art, patternEditModal, inserter,
   });
 
   // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
-  const convertPanel = new window.App.ConvertPanel({ inserter });
+  const convertPanel = new ConvertPanel({ inserter });
 
   // ---- display settings (font mode / theme / fav highlight toggles) -----
-  window.App.DisplaySettings.init({ favHighlight });
+  DisplaySettings.init({ favHighlight });
 
   // ---- mobile drawers (left = settings, right = block picker) ------------
-  closeMobileDrawers = window.App.MobileLayout.init({
+  closeMobileDrawers = MobileLayout.init({
     onOpenRight: () => sidebar.scrollToCurrentBlock(),
   }).close;
 
   // ---- mode toggle -------------------------------------------------------
-  const tabs = new window.App.Tabs({
+  const tabs = new Tabs({
     onChange: (mode) => { if (mode === 'all') grid.refreshLayout(true); },
   });
 
