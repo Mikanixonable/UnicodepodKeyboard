@@ -19,6 +19,7 @@ const { STYLES: CONVERT_STYLES } = window.App.Convert;
 const UrlState = window.App.UrlState;
 const { escapeHtml, bindLongPressMenu, distinctCodepoints, copyText: copyTextToClipboard, nextListName: nextMylistName } = window.App.Util;
 const Toast = window.App.Toast;
+const CharBoard = window.App.CharBoard;
 
 async function main() {
   await D.loadCore();
@@ -45,8 +46,11 @@ async function main() {
   let closeMobileDrawers = null;
 
   function drawCurrent(text) {
-    renderCharBoard(currentBoard, distinctCodepoints(text), mylists, colorMode,
-      '出力欄に文字を入力すると、ここに使われている文字が表示されます。', favHighlight.get());
+    CharBoard.render(currentBoard, distinctCodepoints(text), {
+      mylists, colorMode,
+      emptyHtml: '出力欄に文字を入力すると、ここに使われている文字が表示されます。',
+      highlight: favHighlight.get(),
+    });
   }
 
   // ---- output area -------------------------------------------------------
@@ -234,11 +238,17 @@ async function main() {
 
   // false: every item shown here is already a member of whichever list is
   // active (お気に入り or another マイリスト), so highlighting them all
-  // would just be noise -- see renderCharBoard's `highlight` param.
-  const drawFav = () => renderCharBoard(favBoard, mylists.activeList.items, mylists, colorMode,
-    `${mylists.activeLabel} はまだありません。<br>文字を右クリック（または長押し）して「${mylists.activeLabel}に追加」してください。`, false);
-  const drawHist = () => renderCharBoard(histBoard, history.list, mylists, colorMode,
-    '入力履歴はまだありません。<br>文字を入力すると、ここに新しい順で表示されます。', favHighlight.get());
+  // would just be noise -- see CharBoard.render's `highlight` param.
+  const drawFav = () => CharBoard.render(favBoard, mylists.activeList.items, {
+    mylists, colorMode,
+    emptyHtml: `${mylists.activeLabel} はまだありません。<br>文字を右クリック（または長押し）して「${mylists.activeLabel}に追加」してください。`,
+    highlight: false,
+  });
+  const drawHist = () => CharBoard.render(histBoard, history.list, {
+    mylists, colorMode,
+    emptyHtml: '入力履歴はまだありません。<br>文字を入力すると、ここに新しい順で表示されます。',
+    highlight: favHighlight.get(),
+  });
 
   // mylist changes affect the badge on all three boards
   mylists.subscribe(() => { renderMyListControls(); drawFav(); drawHist(); drawCurrent(output.ta.value); });
@@ -267,19 +277,19 @@ async function main() {
   drawHist();
   renderMyListControls();
 
-  bindCharBoard(currentBoard, insert, (cp, x, y) => [
+  CharBoard.bind(currentBoard, insert, (cp, x, y) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
     { label: 'マイリストへ追加…', onClick: () => openMyListMenu(cp, x, y) },
   ]);
-  bindCharBoard(favBoard, insert, (cp) => [
+  CharBoard.bind(favBoard, insert, (cp) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
     { label: '← 前へ移動', onClick: () => mylists.move(cp, -1) },
     { label: '次へ移動 →', onClick: () => mylists.move(cp, 1) },
     { label: `${mylists.activeList.icon} ${mylists.activeList.name}から外す`, onClick: () => mylists.remove(cp) },
   ]);
-  bindCharBoard(histBoard, insert, (cp, x, y) => [
+  CharBoard.bind(histBoard, insert, (cp, x, y) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
     { label: 'マイリストへ追加…', onClick: () => openMyListMenu(cp, x, y) },
@@ -933,39 +943,9 @@ function setupResponsiveCount() {
   apply();
 }
 
-// Render a list of codepoints as a clickable keyboard (mylist / history).
-// `highlight` controls the fav-star box-shadow (see .cell.fav): callers
-// showing a mylist's own contents (お気に入り or another マイリスト) pass
-// false, since every item there is trivially "favorited" by definition and
-// highlighting all of them is just noise -- only 符号表/入力内容/入力履歴
-// respect the actual お気に入り強調 setting.
-function renderCharBoard(el, list, mylists, colorMode, emptyHtml, highlight = true) {
-  if (!list.length) {
-    el.innerHTML = `<p class="fav-empty">${emptyHtml}</p>`;
-    return;
-  }
-  const mode = colorMode.get();
-  const wrap = document.createElement('div');
-  wrap.className = 'fav-grid';
-  for (const cp of list) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'cell' + (highlight && mylists.has(cp) ? ' fav' : '');
-    b.dataset.cp = cp;
-    b.dataset.group = D.groupForMode(mode, cp) || '';
-    b.dataset.badge = mylists.activeList.icon;
-    b.style.setProperty('--list-badge-color', mylists.activeList.icon === '★' ? 'var(--fav)' : 'var(--accent)');
-    const controlAbbr = D.controlAbbr(cp);
-    if (controlAbbr) b.classList.add('control');
-    b.innerHTML = `<span class="glyph">${controlAbbr || escapeHtml(D.glyphFor(cp))}</span><span class="cp">U+${D.hex(cp)}</span>`;
-    wrap.appendChild(b);
-  }
-  el.replaceChildren(wrap);
-}
-
 // Unicode Art tiles: each is a saved whole-string snapshot of the output
 // area (not per-codepoint like the other boards), so it gets its own
-// render/bind rather than reusing renderCharBoard/bindCharBoard -- but the
+// render/bind rather than reusing CharBoard.render/CharBoard.bind -- but the
 // *interaction* (tap to insert, long-press/right-click for a menu of
 // secondary actions) matches every other board in the app for consistency,
 // rather than a scattering of small corner buttons.
@@ -1033,15 +1013,6 @@ function buildArtShareUrl(text) {
   params.set('mode', 'art');
   params.set('art', text);
   return `${location.origin}${location.pathname}${location.search}#${params.toString()}`;
-}
-
-// Wire tap-to-insert + long-press/right-click menu on a char keyboard.
-function bindCharBoard(root, insert, menuItems) {
-  bindLongPressMenu(root, {
-    resolve: (t) => { const b = t.closest('.cell[data-cp]'); return b ? Number(b.dataset.cp) : null; },
-    onTap: insert,
-    onMenu: (cp, x, y) => openMenu(x, y, menuItems(cp, x, y)),
-  });
 }
 
 main().catch((err) => {
