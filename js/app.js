@@ -20,6 +20,7 @@ const UrlState = window.App.UrlState;
 const { escapeHtml, bindLongPressMenu, distinctCodepoints, copyText: copyTextToClipboard, nextListName: nextMylistName } = window.App.Util;
 const Toast = window.App.Toast;
 const CharBoard = window.App.CharBoard;
+const TileBoard = window.App.TileBoard;
 
 async function main() {
   await D.loadCore();
@@ -409,7 +410,7 @@ async function main() {
     renderArtBoard(artBoard, items,
       `${list ? list.name : 'マイリスト'} はまだありません。<br>作品を長押し（または右クリック）して追加してください。`);
   }
-  bindTileBoard(artBoard, '.art-tile[data-art-id]', 'artId', insertArt, artMenuItems);
+  TileBoard.bind(artBoard, '.art-tile[data-art-id]', 'artId', insertArt, artMenuItems);
 
   // Named so both the desktop buttons and the mobile "マイリスト操作" combined
   // menu (see #art-mylist-menu-btn below) can share the same logic.
@@ -614,7 +615,7 @@ async function main() {
     return items;
   }
 
-  bindTileBoard(patternBoard, '.pattern-tile[data-pattern-id]', 'patternId', activatePattern, patternMenuItems);
+  TileBoard.bind(patternBoard, '.pattern-tile[data-pattern-id]', 'patternId', activatePattern, patternMenuItems);
   artPatterns.subscribe(renderPatternBoard);
   renderPatternBoard();
 
@@ -991,17 +992,6 @@ function renderArtBoard(el, items, emptyHtml) {
       textEl.style.fontSize = `${fontSize * scale}px`;
     }
   }
-}
-
-// Same long-press-vs-tap pattern as bindCharBoard, keyed by an arbitrary
-// data attribute instead of data-cp -- shared by the Unicode Art tiles
-// (data-art-id) and the パターン工房 tiles (data-pattern-id).
-function bindTileBoard(root, selector, dataKey, activate, menuItems) {
-  bindLongPressMenu(root, {
-    resolve: (t) => { const el = t.closest(selector); return el ? el.dataset[dataKey] : null; },
-    onTap: activate,
-    onMenu: (id, x, y) => openMenu(x, y, menuItems(id, x, y)),
-  });
 }
 
 // Builds a self-contained shareable URL: #mode=art&art=<text>, so opening it
