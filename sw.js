@@ -5,7 +5,7 @@
 //
 // Bump CACHE_VERSION whenever any precached file changes so clients pick up
 // the new versions instead of serving stale ones from the old cache.
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = `unicodepod-${CACHE_VERSION}`;
 
 // App shell: everything needed for the app to boot and be usable offline.
@@ -28,6 +28,7 @@ const PRECACHE_URLS = [
   './data/names.js',
   './data/descriptions.js',
   './js/util.js',
+  './js/toast.js',
   './js/data.js',
   './js/menu.js',
   './js/colormode.js',
@@ -37,14 +38,31 @@ const PRECACHE_URLS = [
   './js/output.js',
   './js/mylists.js',
   './js/history.js',
+  './js/inserter.js',
   './js/artworks.js',
   './js/artlists.js',
   './js/artpatterns.js',
+  './js/convert.js',
   './js/grid.js',
   './js/legend.js',
   './js/blockheader.js',
   './js/blocksidebar.js',
   './js/modal.js',
+  './js/board.js',
+  './js/artshare.js',
+  './js/mylistmenu.js',
+  './js/modal_art.js',
+  './js/panel_art.js',
+  './js/modal_pattern.js',
+  './js/panel_pattern.js',
+  './js/panel_convert.js',
+  './js/panel_current.js',
+  './js/panel_history.js',
+  './js/panel_mylist.js',
+  './js/outputbar.js',
+  './js/displaysettings.js',
+  './js/mobilelayout.js',
+  './js/tabs.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
