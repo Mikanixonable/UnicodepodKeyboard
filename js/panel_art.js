@@ -62,13 +62,13 @@ window.App.ArtPanel = class ArtPanel {
   constructor(rootEl, deps) {
     this.rootEl = rootEl;
     this.deps = deps;
-    const { art, artLists, artEditModal, onInsertText, getOutputText } = deps;
+    const { art, artLists, artEditModal, inserter, getOutputText } = deps;
 
     // ---- Unicode Art (saved output-area snapshots, shown as tiles) --------
     const insertArt = (id) => {
       const work = art.items.find((w) => w.id === id);
       if (!work) return;
-      onInsertText(work.text);
+      inserter.insertText(work.text);
     };
 
     const renameArt = (work) => {

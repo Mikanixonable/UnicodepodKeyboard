@@ -178,6 +178,24 @@ class OutputArea {
     this.updateFakeCaret();
   }
 
+  // 選択範囲（無選択なら全文）を fn の戻り値で置き換え、置換後の範囲を選択状態のまま残す。
+  // 対象が空なら { target: '', text: null }、fn の結果が空なら { target, text: null } を返して
+  // 何も書き換えない。呼び出し側はこの戻り値でエラー表示を出し分ける。
+  transformSelection(fn) {
+    const ta = this.ta;
+    const hasSel = ta.selectionStart !== ta.selectionEnd;
+    const start = hasSel ? ta.selectionStart : 0;
+    const target = hasSel ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
+    if (!target) return { target: '', text: null };
+    const text = fn(target);
+    if (!text) return { target, text: null };
+    if (!hasSel) ta.setSelectionRange(0, ta.value.length);
+    this.insert(text);
+    ta.setSelectionRange(start, start + text.length);
+    this.updateFakeCaret();
+    return { target, text };
+  }
+
   deleteBackward() {
     this.commit();
     const { selectionStart: s, selectionEnd: e, value } = this.ta;

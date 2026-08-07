@@ -9,7 +9,7 @@ const { STYLES: CONVERT_STYLES } = window.App.Convert;
 // タイル選択モーダルで選ばせる（各タイルに変換例を3文字添えてイメージしやすくする）。
 window.App.ConvertPanel = class ConvertPanel {
   constructor(deps) {
-    const { onInsertText } = deps;
+    const { inserter } = deps;
     const $ = (s) => document.querySelector(s);
 
     const convertInput = $('#convert-input');
@@ -78,7 +78,7 @@ window.App.ConvertPanel = class ConvertPanel {
     $('#convert-insert-btn').addEventListener('click', () => {
       const text = convertOutput.value;
       if (!text) { Toast.show('変換後の文字列が空です'); return; }
-      onInsertText(text);
+      inserter.insertText(text);
       Toast.show('出力部へ挿入しました');
     });
   }

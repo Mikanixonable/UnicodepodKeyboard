@@ -11,7 +11,7 @@ const PATTERN_MODE_LABELS = { whole: '全体', char: '1文字ごと', line: '行
 window.App.PatternPanel = class PatternPanel {
   constructor(el, deps) {
     this.deps = deps;
-    const { artPatterns, art, patternEditModal, output, onRecordText } = deps;
+    const { artPatterns, art, patternEditModal, inserter } = deps;
 
     const patternBoard = el;
     const resolvePatternBody = (name) => artPatterns.bodyByName(name);
@@ -80,18 +80,14 @@ window.App.PatternPanel = class PatternPanel {
     // is selected) with the applied result, then keep that range selected --
     // so tapping the same 技 again stacks it recursively.
     const applyPatternToOutput = (pat, mode) => {
-      const ta = output.ta;
-      const hasSel = ta.selectionStart !== ta.selectionEnd;
-      const start = hasSel ? ta.selectionStart : 0;
-      const target = hasSel ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
-      if (!target) { Toast.show('出力部が空です'); return; }
-      const { text, truncated } = PatternEngine.applyToText(pat.body, resolvePatternBody, target, mode);
-      if (!text) { Toast.show('適用結果が空です'); return; }
-      if (!hasSel) ta.setSelectionRange(0, ta.value.length);
-      output.insert(text);
-      ta.setSelectionRange(start, start + text.length);
-      output.updateFakeCaret();
-      onRecordText(text);
+      let truncated = false;
+      const res = inserter.transformSelection((target) => {
+        const r = PatternEngine.applyToText(pat.body, resolvePatternBody, target, mode);
+        truncated = r.truncated;
+        return r.text;
+      });
+      if (!res.target) { Toast.show('出力部が空です'); return; }
+      if (res.text === null) { Toast.show('適用結果が空です'); return; }
       Toast.show(truncated ? '長すぎるため途中で打ち切りました' : `技「${pat.name}」を適用しました`);
     };
 
@@ -101,8 +97,7 @@ window.App.PatternPanel = class PatternPanel {
       if (patternIsEffect(pat)) { applyPatternToOutput(pat, pat.mode); return; }
       const { text, truncated } = PatternEngine.expand(pat.body, resolvePatternBody);
       if (!text) { Toast.show('展開結果が空です'); return; }
-      output.insert(text);
-      onRecordText(text);
+      inserter.insertText(text);
       if (truncated) Toast.show('長すぎるため展開を途中で打ち切りました');
     };
 

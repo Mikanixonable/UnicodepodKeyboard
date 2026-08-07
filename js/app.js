@@ -18,7 +18,7 @@ const { bindLongPressMenu, distinctCodepoints } = window.App.Util;
 const Toast = window.App.Toast;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
-const { CurrentPanel, HistoryPanel, MyListPanel } = window.App;
+const { CurrentPanel, HistoryPanel, MyListPanel, Inserter } = window.App;
 
 async function main() {
   await D.loadCore();
@@ -42,11 +42,11 @@ async function main() {
   const artPatterns = new ArtPatterns();
   let revealInAll = null;
   let closeMobileDrawers = null;
-
-  // Every app-driven insertion records the character into history.
-  const insert = (cp) => { output.insert(String.fromCodePoint(cp)); history.record(cp); };
-  // Same, but for a whole string (each distinct codepoint recorded once).
-  const insertText = (text) => { output.insert(text); for (const cp of distinctCodepoints(text)) history.record(cp); };
+  // Every app-driven insertion records the character(s) into history.
+  // Created after OutputArea below (needs a real `output` to wrap); panels
+  // built before that point receive a wrapper closure instead of a direct
+  // method reference so they still resolve to the real instance once set.
+  let inserter = null;
 
   // ---- 入力内容 panel ------------------------------------------------------
   // Created before OutputArea: its onChange fires synchronously during
@@ -54,7 +54,7 @@ async function main() {
   // must already exist.
   const currentPanel = new CurrentPanel($('#current-board'), {
     mylists, colorMode, favHighlight,
-    onInsert: insert,
+    onInsert: (cp) => inserter.insertCp(cp),
     onDetail: (cp) => modal.open(cp),
     onReveal: (cp) => revealInAll(cp),
     onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
@@ -67,6 +67,7 @@ async function main() {
     onPasteFail: () => Toast.show('クリップボードを読み取れませんでした（Cmd/Ctrl+V で貼付けてください）'),
     onChange: (text) => currentPanel.render(text),
   });
+  inserter = new Inserter({ output, history });
 
   // ---- output bar (copy/paste/caret/delete/undo-redo/bulk mylist ops) ----
   window.App.OutputBar.init({ output, mylists });
@@ -77,7 +78,7 @@ async function main() {
   new Legend($('#attr-legend'), colorMode);
 
   const modal = new DetailModal($('#modal'), {
-    onInsert: insert,
+    onInsert: (cp) => inserter.insertCp(cp),
     onReveal: (cp) => revealInAll && revealInAll(cp),
     onAddMenu: (cp, rect) => MyListMenu.openForCp(mylists, cp, rect.left + rect.width / 2, rect.bottom + 8),
     onCopyDone: () => Toast.show('コピーしました'),
@@ -104,7 +105,7 @@ async function main() {
     blockFavorites,
   });
   const grid = new Grid($('#grid'), {
-    onInsert: insert,
+    onInsert: (cp) => inserter.insertCp(cp),
     onDetail: (cp) => modal.open(cp),
     onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
     onReveal: (cp, flash) => revealInAll && revealInAll(cp, flash),
@@ -139,7 +140,7 @@ async function main() {
   // ---- 入力履歴 panel ------------------------------------------------------
   const historyPanel = new HistoryPanel($('#history-board'), {
     history, mylists, colorMode, favHighlight,
-    onInsert: insert,
+    onInsert: (cp) => inserter.insertCp(cp),
     onDetail: (cp) => modal.open(cp),
     onReveal: (cp) => revealInAll(cp),
     onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
@@ -148,7 +149,7 @@ async function main() {
   // ---- マイリスト panel ----------------------------------------------------
   const mylistPanel = new MyListPanel($('#panel-fav'), {
     mylists, colorMode,
-    onInsert: insert,
+    onInsert: (cp) => inserter.insertCp(cp),
     onDetail: (cp) => modal.open(cp),
     onReveal: (cp) => revealInAll(cp),
   });
@@ -164,8 +165,7 @@ async function main() {
   // ---- Unicode Art panel (作品ビュー: ボード描画・タイルメニュー・マイリスト
   // CRUD・作品保存・作品/パターン工房のサブタブ切替) -----------------------
   const artPanel = new window.App.ArtPanel($('#panel-art'), {
-    art, artLists, artEditModal,
-    onInsertText: insertText,
+    art, artLists, artEditModal, inserter,
     getOutputText: () => output.ta.value,
   });
 
@@ -173,14 +173,12 @@ async function main() {
   const patternEditModal = new window.App.PatternEditModal($('#pattern-edit-modal'), { artPatterns });
 
   // ---- パターン工房のボード ------------------------------------------------
-  const recordText = (text) => { for (const cp of distinctCodepoints(text)) history.record(cp); };
   const patternPanel = new window.App.PatternPanel($('#pattern-board'), {
-    artPatterns, art, patternEditModal, output,
-    onRecordText: recordText,
+    artPatterns, art, patternEditModal, inserter,
   });
 
   // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
-  const convertPanel = new window.App.ConvertPanel({ onInsertText: insertText });
+  const convertPanel = new window.App.ConvertPanel({ inserter });
 
   // ---- display settings (font mode / theme / fav highlight toggles) -----
   window.App.DisplaySettings.init({ favHighlight });
@@ -201,8 +199,7 @@ async function main() {
   // any other output.
   ArtShare.consume({
     onReceive: (text) => {
-      output.insert(text);
-      for (const cp of distinctCodepoints(text)) history.record(cp);
+      inserter.insertText(text);
       tabs.setMode('art');
     },
   });
@@ -219,7 +216,7 @@ async function main() {
   $('#loading').remove();
 
   // debug handle (harmless in production; used by tests)
-  window.__app = { output, mylists, history, grid, header, modal, insert, drawCurrent: (text) => currentPanel.render(text) };
+  window.__app = { output, mylists, history, grid, header, modal, insert: inserter.insertCp, drawCurrent: (text) => currentPanel.render(text) };
 }
 
 main().catch((err) => {
