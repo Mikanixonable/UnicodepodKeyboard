@@ -1,5 +1,5 @@
 /* persistent scrollable block list in the right menu zone; clicking a block
-   jumps the main grid to it (see BlockSidebar in js/blocks.js). .block-list's
+   jumps the main grid to it (see BlockSidebar in js/blocksidebar.js). .block-list's
    own flex:1 + overflow-y:auto (base rule) does the actual scrolling, same
    as inside .block-pop-box -- this just needs to be its flex column parent. */
 .block-sidebar {
@@ -384,7 +384,7 @@
 }
 
 /* star shown only for blocks favorited via right-click (see openBlockFavMenu
-   in js/blocks.js); invisible otherwise so it doesn't clutter every row */
+   in js/blockheader.js); invisible otherwise so it doesn't clutter every row */
 .block-item-fav {
   flex: none;
   margin-left: auto;
