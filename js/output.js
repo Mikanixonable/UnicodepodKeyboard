@@ -7,6 +7,8 @@ const seg = (typeof Intl !== 'undefined' && Intl.Segmenter)
   : null;
 
 const TEXT_KEY = 'unicode-app:output-text:v1';
+const TYPING_IDLE_MS = 400;
+const COALESCE_MS = 400;
 
 function graphemes(str) {
   if (seg) return [...seg.segment(str)].map(s => s.segment);
@@ -22,10 +24,8 @@ class OutputArea {
     this.onChange = onChange;
     this.coalesceTimer = null;
 
-    try {
-      const saved = localStorage.getItem(TEXT_KEY);
-      if (saved) this.ta.value = saved;
-    } catch { /* storage disabled */ }
+    const saved = window.App.Util.storage.get(TEXT_KEY, null);
+    if (saved) this.ta.value = saved;
     this.history = [this.snapshot()];
     this.hi = 0;
 
@@ -38,7 +38,7 @@ class OutputArea {
       this.typing = true;
       this.caretEl.style.display = 'none';
       clearTimeout(this.typingIdleTimer);
-      this.typingIdleTimer = setTimeout(() => { this.typing = false; this.updateFakeCaret(); }, 400);
+      this.typingIdleTimer = setTimeout(() => { this.typing = false; this.updateFakeCaret(); }, TYPING_IDLE_MS);
     });
     this.ta.addEventListener('focus', () => { this.typing = true; this.updateFakeCaret(); });
     this.ta.addEventListener('blur', () => {
@@ -74,7 +74,7 @@ class OutputArea {
   onUserInput() {
     this.updateCount();
     clearTimeout(this.coalesceTimer);
-    this.coalesceTimer = setTimeout(() => this.push(), 400);
+    this.coalesceTimer = setTimeout(() => this.push(), COALESCE_MS);
   }
 
   commit() {
@@ -360,7 +360,7 @@ class OutputArea {
       const gr = graphemes(v).length;
       this.countEl.textContent = `${gr} 文字 / ${cps} コードポイント`;
     }
-    try { localStorage.setItem(TEXT_KEY, v); } catch { /* storage disabled / full */ }
+    window.App.Util.storage.set(TEXT_KEY, v);
     if (this.onChange) this.onChange(v);
   }
 }

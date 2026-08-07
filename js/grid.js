@@ -4,9 +4,11 @@
 
 const D = window.App.Data;
 const { openMenu } = window.App.Menu;
+const { escapeHtml, bindLongPressMenu } = window.App.Util;
 
 const BUFFER = 6; // extra rows above/below viewport
 const SCROLL_KEY = 'unicode-app:scroll-cp:v1';
+const FLASH_MS = 1300;
 
 class Grid {
   constructor(root, { onInsert, onDetail, onAddMenu, onReveal, mylists, colorMode, favHighlight, onTopCpChange }) {
@@ -47,20 +49,18 @@ class Grid {
 
     // restore scroll position (by codepoint, not raw pixels -- rowH depends
     // on viewport width, which may differ from the session that saved it)
-    try {
-      const saved = localStorage.getItem(SCROLL_KEY);
-      if (saved != null) {
-        const cp = Number(saved);
-        if (Number.isFinite(cp) && D.inScope(cp)) this.scrollToCp(cp);
-      }
-    } catch { /* storage disabled */ }
+    const saved = window.App.Util.storage.get(SCROLL_KEY, null);
+    if (saved != null) {
+      const cp = Number(saved);
+      if (Number.isFinite(cp) && D.inScope(cp)) this.scrollToCp(cp);
+    }
   }
 
   // Debounced so rapid scroll events don't hammer localStorage.
   saveScrollPos(cp) {
     clearTimeout(this.scrollSaveTimer);
     this.scrollSaveTimer = setTimeout(() => {
-      try { localStorage.setItem(SCROLL_KEY, String(cp)); } catch { /* storage disabled / full */ }
+      window.App.Util.storage.set(SCROLL_KEY, String(cp));
     }, 250);
   }
 
@@ -231,65 +231,35 @@ class Grid {
   }
 
   bindPointer() {
-    let timer = null, suppress = false, downXY = null, pressedEl = null;
-    const clearTimer = () => { clearTimeout(timer); timer = null; };
     // Explicit tap-feedback instead of relying on CSS :active (see the
     // .cell.pressed comment in styles.css): the grid rebuilds its cells on
     // every scroll frame, and touch browsers track :active by screen
     // position rather than element identity, so a scroll can leave a
     // *different* cell than the one actually tapped looking highlighted.
-    // Always clearing this explicitly (up/cancel/leave/scroll) avoids that.
+    // Always clearing this explicitly (up/cancel/move/leave/scroll) avoids
+    // that; move/up/cancel go through bindLongPressMenu's press hooks, and
+    // pointerleave/scroll (which only affect the feedback, not the menu
+    // timer) are bound separately below.
+    let pressedEl = null;
     const clearPressed = () => {
       if (pressedEl) { pressedEl.classList.remove('pressed'); pressedEl = null; }
     };
 
-    this.rowsEl.addEventListener('pointerdown', (e) => {
-      const cp = this.cellCp(e.target);
-      if (cp == null) return;
-      suppress = false;
-      downXY = { x: e.clientX, y: e.clientY };
-      if (e.pointerType !== 'mouse') {
+    bindLongPressMenu(this.rowsEl, {
+      resolve: (t) => this.cellCp(t),
+      onTap: (cp) => this.onInsert(cp),
+      onMenu: (cp, x, y) => openMenu(x, y, this.menuItems(cp, x, y)),
+      suppressOnCancel: true,
+      onPressStart: (e) => {
         clearPressed();
         pressedEl = e.target.closest('.cell[data-cp]');
         if (pressedEl) pressedEl.classList.add('pressed');
-        clearTimer();
-        timer = setTimeout(() => {
-          suppress = true;
-          openMenu(downXY.x, downXY.y, this.menuItems(cp, downXY.x, downXY.y));
-        }, 450);
-      }
+      },
+      onPressEnd: clearPressed,
     });
 
-    this.rowsEl.addEventListener('pointermove', (e) => {
-      if (downXY && Math.hypot(e.clientX - downXY.x, e.clientY - downXY.y) > 10) {
-        clearTimer();
-        // A drag this size means the touch turned into a scroll, not a tap
-        // -- clear the pressed feedback right away instead of waiting for a
-        // 'scroll' event, which only fires once scrollTop has actually
-        // changed (a few pixels of initial finger movement otherwise leaves
-        // the original cell looking pressed while already dragging).
-        clearPressed();
-      }
-    });
-
-    this.rowsEl.addEventListener('pointerup', () => { clearTimer(); clearPressed(); });
-    this.rowsEl.addEventListener('pointercancel', () => { clearTimer(); clearPressed(); suppress = true; });
     this.rowsEl.addEventListener('pointerleave', clearPressed);
     this.scroll.addEventListener('scroll', clearPressed, { passive: true });
-
-    this.rowsEl.addEventListener('click', (e) => {
-      const cp = this.cellCp(e.target);
-      if (cp == null) return;
-      if (suppress) { suppress = false; return; }
-      this.onInsert(cp);
-    });
-
-    this.rowsEl.addEventListener('contextmenu', (e) => {
-      const cp = this.cellCp(e.target);
-      if (cp == null) return;
-      e.preventDefault();
-      openMenu(e.clientX, e.clientY, this.menuItems(cp, e.clientX, e.clientY));
-    });
   }
 
   scrollToCp(cp, flash) {
@@ -307,12 +277,8 @@ class Grid {
     el.classList.remove('flash');
     void el.offsetWidth; // restart the animation
     el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1300);
+    setTimeout(() => el.classList.remove('flash'), FLASH_MS);
   }
-}
-
-function escapeHtml(s) {
-  return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 
 window.App.Grid = { Grid };

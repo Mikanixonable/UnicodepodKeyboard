@@ -29,7 +29,7 @@ python3 tools/fetch_rare_fonts.py   # 希少スクリプト用 woff2 フォン�
 4 つの概念的な層がある（正本は README.md の「WebUIの構造メモ」）:
 
 1. **データ層** — `js/data.js`（`window.App.Data`）: コードポイントの範囲・分類判定、グリッド行計算、名称解決、属性による色分けを担当。`data/` 配下の生成済み静的データに支えられている: `segments.js`（収録している面・範囲の単一の真実）、`blocks.js`、`categories.js`、`age.js`、`names.js`（大きいため遅延読込）、`descriptions.js`、`block_names_ja.js`。これらは fetch する JSON ではなく素の `window.UNICODE_*` グローバル変数であり、これにより `file://` でもアプリが動作する。
-2. **状態層** — `js/output.js`（`OutputArea`: 挿入/削除/undo/redo/コピー/貼り付け/文字数カウント）、`js/favorites.js`（`MyLists`/`MyList` — ファイル名に反してお気に入り1つではなく、ユーザーが管理する複数のリストを実装している）、`js/history.js`（`History`）、`js/artlists.js` / `js/art.js`（Unicode Art リスト）、`js/blockfavorites.js`、`js/urlstate.js`。永続化は `localStorage` のみで、対象は MyLists と Art データに限定される（SPEC.md §9 参照）— 出力内容・現在のタブ・スクロール位置は意図的にセッション限りとしている。
+2. **状態層** — `js/output.js`（`OutputArea`: 挿入/削除/undo/redo/コピー/貼り付け/文字数カウント）、`js/favorites.js`（`MyLists`/`MyList` — ファイル名に反してお気に入り1つではなく、ユーザーが管理する複数のリストを実装している）、`js/history.js`（`History`）、`js/artlists.js` / `js/art.js`（Unicode Art リスト）、`js/artpatterns.js`（`ArtPatterns`: パターン工房のパターン定義ストア＋純粋な展開エンジン。記法は SPEC.md §4.4）、`js/blockfavorites.js`、`js/urlstate.js`。永続化は `localStorage` のみで、対象は MyLists と Art データ（作品・パターン）に限定される（SPEC.md §9 参照）— 現在のタブ・スクロール位置は意図的にセッション限りとしている。
 3. **表示層** — `js/grid.js`（`Grid`: 仮想スクロールする16列コードポイントグリッド、セル描画、長押し/右クリックメニュー）、`js/blocks.js`（`BlockHeader`、ブロック/面選択ポップアップ、凡例）、`js/modal.js`（`DetailModal`: 文字詳細、UTF-8/16、前後移動）、`js/menu.js`（共有コンテキストメニュー）、`js/favhighlight.js`、`js/colormode.js`（ライト/ダーク/フォントモード）。
 4. **接続層** — `js/app.js`: 各モジュールの生成と結線、タブ切り替え、フォントモード切り替え、出力部と各ボードの同期を担当。DOM 生成と副作用は各コンポーネント内に閉じ、`app.js` は結線だけにとどめること。
 
