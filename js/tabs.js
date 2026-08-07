@@ -37,6 +37,6 @@ class Tabs {
 }
 
 window.App = window.App || {};
-window.App.Tabs = Tabs;
+window.App.Tabs = { Tabs };
 
 })();

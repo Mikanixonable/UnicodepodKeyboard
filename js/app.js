@@ -14,6 +14,7 @@ const { FavHighlight } = window.App.FavHighlight;
 const { BlockFavorites } = window.App.BlockFavorites;
 const { UnicodeArt } = window.App.Artworks;
 const { Inserter } = window.App.Inserter;
+const { Tabs } = window.App.Tabs;
 const { ArtLists } = window.App.ArtLists;
 const { ArtPatterns } = window.App.ArtPatterns;
 const Toast = window.App.Toast;
@@ -22,7 +23,7 @@ const MyListMenu = window.App.MyListMenu;
 const {
   CurrentPanel, HistoryPanel, MyListPanel,
   OutputBar, ArtEditModal, ArtPanel, PatternEditModal, PatternPanel, ConvertPanel,
-  DisplaySettings, MobileLayout, Tabs,
+  DisplaySettings, MobileLayout,
 } = window.App;
 
 async function main() {
