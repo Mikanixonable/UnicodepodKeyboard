@@ -189,7 +189,7 @@
             </label>
             <div class="pattern-mode-row">
               <span class="pattern-field-label">スタイル</span>
-              <select id="convert-style-select" class="mylist-select"></select>
+              <button type="button" id="convert-style-btn" class="convert-style-btn"></button>
             </div>
             <div class="art-edit-actions">
               <button type="button" id="convert-run-btn" class="btn primary">変換</button>
@@ -282,6 +282,18 @@
       <div class="art-edit-actions">
         <button type="button" id="pattern-edit-save" class="btn primary">保存</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 文字変換 スタイル選択モーダル -->
+  <div id="convert-style-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-box convert-style-box" role="dialog" aria-modal="true" aria-label="変換スタイルを選択">
+      <div class="modal-close-anchor">
+        <button type="button" id="convert-style-modal-close" class="modal-close" aria-label="閉じる">✕</button>
+      </div>
+      <h2 class="art-edit-title">変換スタイルを選択</h2>
+      <div id="convert-style-groups" class="convert-style-groups"></div>
     </div>
   </div>
 
