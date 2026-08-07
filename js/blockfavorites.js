@@ -1,5 +1,5 @@
 // Favorite Unicode blocks (not to be confused with favorite *characters* in
-// favorites.js/MyLists) -- a persisted, user-orderable list of block start
+// mylists.js/MyLists) -- a persisted, user-orderable list of block start
 // codepoints, used to fill the "お気に入り" tab in the block picker UI.
 // Order is significant (drag-to-reorder in that tab), so this is a plain
 // array, not a Set.

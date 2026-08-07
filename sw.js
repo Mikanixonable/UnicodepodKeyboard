@@ -35,7 +35,7 @@ const PRECACHE_URLS = [
   './js/blockfavorites.js',
   './js/urlstate.js',
   './js/output.js',
-  './js/favorites.js',
+  './js/mylists.js',
   './js/history.js',
   './js/art.js',
   './js/artlists.js',

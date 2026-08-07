@@ -230,6 +230,5 @@ class MyLists {
 
 window.App = window.App || {};
 window.App.MyLists = { MyLists };
-window.App.MyList = { MyList: MyLists };
 
 })();

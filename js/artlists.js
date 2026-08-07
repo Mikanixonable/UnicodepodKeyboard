@@ -1,5 +1,5 @@
 // Unicode Art favorites/mylist store (localStorage) + subscription.
-// Deliberately a separate store from MyLists (favorites.js): character
+// Deliberately a separate store from MyLists (mylists.js): character
 // favorites/mylists and Unicode Art favorites/mylists are different
 // features with different record types (codepoints vs. art work ids), so
 // they're kept in entirely separate storage, not shared lists.
