@@ -22,6 +22,7 @@ const Toast = window.App.Toast;
 const CharBoard = window.App.CharBoard;
 const TileBoard = window.App.TileBoard;
 const ArtShare = window.App.ArtShare;
+const MyListMenu = window.App.MyListMenu;
 
 async function main() {
   await D.loadCore();
@@ -80,19 +81,7 @@ async function main() {
   // Bulk add/remove: every distinct codepoint currently in the output area,
   // to/from whichever mylist the user picks from the popup menu.
   function openOutputMyListMenu(x, y, mode, align) {
-    const cps = distinctCodepoints(output.ta.value);
-    const items = mylists.lists.map((list) => ({
-      label: `${list.icon} ${list.name}${mode === 'add' ? 'へ追加' : 'から削除'}`,
-      onClick: () => {
-        if (!cps.length) return;
-        for (const cp of cps) {
-          if (mode === 'add') mylists.addTo(list.id, cp);
-          else mylists.removeFrom(list.id, cp);
-        }
-        Toast.show(mode === 'add' ? `${cps.length} 文字を追加しました` : `${cps.length} 文字を削除しました`);
-      },
-    }));
-    openMenu(x, y, items, { align });
+    MyListMenu.openForBulk(mylists, distinctCodepoints(output.ta.value), x, y, mode, align);
   }
   $('#output-add-mylist-btn').addEventListener('click', (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -139,7 +128,7 @@ async function main() {
   const modal = new DetailModal($('#modal'), {
     onInsert: insert,
     onReveal: (cp) => revealInAll && revealInAll(cp),
-    onAddMenu: (cp, rect) => openMyListMenu(cp, rect.left + rect.width / 2, rect.bottom + 8),
+    onAddMenu: (cp, rect) => MyListMenu.openForCp(mylists, cp, rect.left + rect.width / 2, rect.bottom + 8),
     onCopyDone: () => Toast.show('コピーしました'),
     mylists,
   });
@@ -166,7 +155,7 @@ async function main() {
   const grid = new Grid($('#grid'), {
     onInsert: insert,
     onDetail: (cp) => modal.open(cp),
-    onAddMenu: (cp, x, y) => openMyListMenu(cp, x, y),
+    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
     onReveal: (cp, flash) => revealInAll && revealInAll(cp, flash),
     mylists,
     colorMode,
@@ -282,7 +271,7 @@ async function main() {
   CharBoard.bind(currentBoard, insert, (cp, x, y) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
-    { label: 'マイリストへ追加…', onClick: () => openMyListMenu(cp, x, y) },
+    { label: 'マイリストへ追加…', onClick: () => MyListMenu.openForCp(mylists, cp, x, y) },
   ]);
   CharBoard.bind(favBoard, insert, (cp) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
@@ -294,7 +283,7 @@ async function main() {
   CharBoard.bind(histBoard, insert, (cp, x, y) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
-    { label: 'マイリストへ追加…', onClick: () => openMyListMenu(cp, x, y) },
+    { label: 'マイリストへ追加…', onClick: () => MyListMenu.openForCp(mylists, cp, x, y) },
     { label: '履歴から削除', onClick: () => history.remove(cp) },
   ]);
 
@@ -828,17 +817,6 @@ async function main() {
     modal.close();
     grid.scrollToCp(cp, flash);
   };
-
-  function openMyListMenu(cp, x, y) {
-    const items = [];
-    for (const list of mylists.lists) {
-      const label = mylists.hasIn(list.id, cp)
-        ? `${list.icon} ${list.name} から外す`
-        : `${list.icon} ${list.name} に追加`;
-      items.push({ label, onClick: () => mylists.toggleIn(list.id, cp) });
-    }
-    openMenu(x, y, items);
-  }
 
   // start names/descriptions prefetch in the background (non-blocking) for snappy modals
   D.ensureNames();
