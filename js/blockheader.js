@@ -1,62 +1,21 @@
 // Sticky block-name header with a searchable dropdown that jumps the grid.
+//
+// Also holds the block-list-building helpers shared with js/blocksidebar.js
+// (buildBlockList, animateReorder, openBlockFavMenu, wirePlaneJump,
+// planeLabel): both widgets render the same kind of block <li> and wire the
+// same favorite-block context menu, and this file -- the block picker popup
+// -- is the canonical/full-featured one, so the shared helpers live here and
+// js/blocksidebar.js references them via window.App.BlockHeader.
 
 (function () {
 
 const D = window.App.Data;
 const { escapeHtml, bindLongPressMenu } = window.App.Util;
+const { Legend } = window.App.Legend;
 
 function planeLabel(p) {
   const { ja, en } = D.planeInfo(p);
   return `第${p}面（Plane ${p}）: ${ja}（${en}）`;
-}
-
-// Legend content depends on the current color-coding mode, so the grid,
-// boards, and block picker all read it from a single place.
-function legendHtmlFor(mode) {
-  if (mode === 'none') {
-    return '<span class="legend-item legend-none">色分けなし（No coloring）</span>';
-  }
-  if (mode === 'age') {
-    // Version name + year range are already combined into one string (e.g.
-    // "v1.x(1991-1993)") -- a single label, not a ja/en pair, so it fits on
-    // one line without duplicating the version number.
-    return D.ERAS
-      .map((e) => `<span class="legend-item"><span class="swatch" data-group="${e.key}"></span><span class="legend-label"><span class="legend-ja">${e.en}</span></span></span>`)
-      .join('');
-  }
-  return Object.entries(D.GROUP_LABELS)
-    .map(([g, [ja, en]]) =>
-      `<span class="legend-item"><span class="swatch" data-group="${g}"></span><span class="legend-label"><span class="legend-ja">${ja}</span><span class="legend-en">${en}</span></span></span>`)
-    .join('');
-}
-
-// Self-contained legend widget: the color-mode toggle (なし/種類/追加時期)
-// plus the matching legend for whichever mode is active. Instantiate one per
-// place the legend should appear (the shared bar above all four tabs, and
-// the block picker popup) -- each re-renders itself on color-mode change.
-class Legend {
-  constructor(root, colorMode) {
-    this.root = root;
-    this.colorMode = colorMode;
-    this.render();
-    this.colorMode.subscribe(() => this.render());
-  }
-
-  render() {
-    const mode = this.colorMode.get();
-    this.root.innerHTML =
-      `<div class="colormode-toggle" role="group" aria-label="色分け方式">
-        <span class="colormode-label">色分け</span>
-        <button type="button" class="colormode-opt" data-colormode="none">なし</button>
-        <button type="button" class="colormode-opt" data-colormode="category">種類</button>
-        <button type="button" class="colormode-opt" data-colormode="age">追加時期</button>
-      </div>
-      <div class="legend-items">${legendHtmlFor(mode)}</div>`;
-    for (const btn of this.root.querySelectorAll('.colormode-opt')) {
-      btn.classList.toggle('active', btn.dataset.colormode === mode);
-      btn.addEventListener('click', () => this.colorMode.set(btn.dataset.colormode));
-    }
-  }
 }
 
 // Builds the plane-header + block-item <li>s shared by the block-picker
@@ -214,117 +173,6 @@ function wirePlaneJump(container, planeHeaders, { beforeJump, extraButtons = [] 
       if (!target) return;
       if (beforeJump) beforeJump();
       target.el.scrollIntoView({ block: 'start' });
-    });
-  }
-}
-
-// Persistent scrollable block list shown in the right menu zone: same look
-// as the modal's list (colors, samples), clicking jumps the main grid
-// without opening/closing anything. Has two tabs -- 全て (every block) and
-// お気に入り (just the ones favorited via right-click, here or in the modal).
-class BlockSidebar {
-  constructor(root, { onJump, colorMode, blockFavorites }) {
-    this.root = root;
-    this.onJump = onJump;
-    this.colorMode = colorMode;
-    this.blockFavorites = blockFavorites;
-    this.tab = 'all';
-    this.currentCp = null;
-    root.innerHTML = `
-      <div class="block-sidebar-tabs" role="tablist">
-        <button type="button" class="block-sidebar-tab active" data-tab="all" role="tab">全て</button>
-        <button type="button" class="block-sidebar-tab" data-tab="fav" role="tab">★ お気に入り</button>
-      </div>
-      <div class="plane-jump" data-panel="all"></div>
-      <ul class="block-list" data-panel="all" role="listbox"></ul>
-      <ul class="block-list" data-panel="fav" role="listbox" hidden></ul>`;
-    this.planeJumpEl = root.querySelector('.plane-jump');
-    this.allListEl = root.querySelector('ul[data-panel="all"]');
-    this.favListEl = root.querySelector('ul[data-panel="fav"]');
-
-    this.buildAll();
-    this.buildFav();
-
-    for (const t of root.querySelectorAll('.block-sidebar-tab')) {
-      t.addEventListener('click', () => this.setTab(t.dataset.tab));
-    }
-    this.colorMode.subscribe(() => { this.buildAll(); this.buildFav(); });
-    this.blockFavorites.subscribe(() => { this.buildAll(); this.buildFav(); });
-  }
-
-  mode() { return this.colorMode.get(); }
-
-  setTab(tab) {
-    this.tab = tab;
-    for (const t of this.root.querySelectorAll('.block-sidebar-tab'))
-      t.classList.toggle('active', t.dataset.tab === tab);
-    this.planeJumpEl.hidden = tab !== 'all';
-    this.allListEl.hidden = tab !== 'all';
-    this.favListEl.hidden = tab !== 'fav';
-  }
-
-  buildAll() {
-    this.allListEl.replaceChildren();
-    const { items, planeHeaders } = buildBlockList(this.allListEl, this.mode(), (b) => this.onJump(b.s), {
-      blockFavorites: this.blockFavorites,
-      onContextMenu: (b, x, y) => openBlockFavMenu(b, x, y, this.blockFavorites),
-    });
-    this.allItems = items;
-    wirePlaneJump(this.planeJumpEl, planeHeaders, {
-      extraButtons: [
-        { label: '現在地', title: '現在表示中のブロックへ', onClick: () => this.scrollToCurrentBlock() },
-        { label: '😀 絵文字', title: '絵文字ブロックへ', onClick: () => this.scrollToEmojiBlock() },
-      ],
-    });
-  }
-
-  // Called from the main grid's onTopCpChange (see app.js), same as
-  // BlockHeader.setTopCp -- tracks which block is currently scrolled into
-  // view in the 符号表 grid, for the 現在地 shortcut button below.
-  setTopCp(cp) {
-    this.currentCp = cp;
-  }
-
-  scrollToBlockStart(startCp) {
-    const li = this.allListEl.querySelector(`.block-item[data-cp="${startCp}"]`);
-    if (li) li.scrollIntoView({ block: 'start' });
-  }
-
-  scrollToCurrentBlock() {
-    if (this.currentCp == null) return;
-    const b = D.blockOf(this.currentCp);
-    if (b) this.scrollToBlockStart(b.s);
-  }
-
-  scrollToEmojiBlock() {
-    const b = D.getBlocks().find((blk) => D.blockGroup(blk) === 'emoji');
-    if (b) this.scrollToBlockStart(b.s);
-  }
-
-  // Favorites keep the user's own drag-to-reorder order (not codepoint
-  // order), so no plane headers (a plane-change header would be meaningless
-  // once entries are reshuffled) and drag-and-drop is enabled here only.
-  buildFav() {
-    animateReorder(this.favListEl, () => {
-      this.favListEl.replaceChildren();
-      const byStart = new Map(D.getBlocks().map((b) => [b.s, b]));
-      const favBlocks = this.blockFavorites.list().map((cp) => byStart.get(cp)).filter(Boolean);
-      if (!favBlocks.length) {
-        const empty = document.createElement('li');
-        empty.className = 'block-sidebar-empty';
-        empty.role = 'presentation';
-        empty.textContent = 'ブロックを右クリックして「お気に入りブロックに追加」してください。';
-        this.favListEl.appendChild(empty);
-        return;
-      }
-      buildBlockList(this.favListEl, this.mode(), (b) => this.onJump(b.s), {
-        blocks: favBlocks,
-        blockFavorites: this.blockFavorites,
-        noPlaneHeaders: true,
-        draggable: true,
-        onReorder: (draggedCp, droppedOnCp) => this.blockFavorites.moveBefore(draggedCp, droppedOnCp),
-        onContextMenu: (b, x, y) => openBlockFavMenu(b, x, y, this.blockFavorites),
-      });
     });
   }
 }
@@ -574,6 +422,7 @@ class BlockHeader {
   }
 }
 
-window.App.Blocks = { BlockHeader, legendHtmlFor, Legend, BlockSidebar };
+window.App = window.App || {};
+window.App.BlockHeader = { BlockHeader, buildBlockList, animateReorder, openBlockFavMenu, wirePlaneJump, planeLabel };
 
 })();
