@@ -186,23 +186,6 @@ async function main() {
   });
 
   // ---- mylist & history keyboards ---------------------------------------
-  const favPanel = $('#panel-fav');
-  favPanel.innerHTML = `
-    <div class="mylist-toolbar">
-      <label class="mylist-picker">
-        <select id="mylist-select" class="mylist-select"></select>
-      </label>
-      <div class="mylist-actions">
-        <button type="button" id="mylist-add" class="btn small">＋ 作成</button>
-        <button type="button" id="mylist-rename" class="btn small">名前変更</button>
-        <button type="button" id="mylist-delete" class="btn small danger">削除</button>
-      </div>
-    </div>
-    <div class="mylist-status">
-      <span id="mylist-status"></span>
-    </div>
-    <div id="fav-board" class="fav-board"></div>`;
-
   const favBoard = $('#fav-board');
   const mylistSelect = $('#mylist-select');
   const mylistAddBtn = $('#mylist-add');
