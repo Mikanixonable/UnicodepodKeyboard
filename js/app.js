@@ -176,32 +176,7 @@ async function main() {
   }
 
   // ---- Unicode Art edit modal (rewrite a saved work's whole text) --------
-  const artEditModal = $('#art-edit-modal');
-  const artEditTextarea = $('#art-edit-textarea');
-  let artEditingId = null;
-
-  function openArtEditModal(work) {
-    artEditingId = work.id;
-    artEditTextarea.value = work.text;
-    artEditModal.hidden = false;
-    artEditTextarea.focus();
-  }
-  function closeArtEditModal() {
-    artEditModal.hidden = true;
-    artEditingId = null;
-  }
-  $('#art-edit-close').addEventListener('click', closeArtEditModal);
-  artEditModal.querySelector('.modal-backdrop').addEventListener('click', closeArtEditModal);
-  $('#art-edit-save').addEventListener('click', () => {
-    const text = artEditTextarea.value;
-    if (!text) { Toast.show('内容が空です'); return; }
-    art.editText(artEditingId, text);
-    closeArtEditModal();
-    Toast.show('作品を更新しました');
-  });
-  document.addEventListener('keydown', (e) => {
-    if (!artEditModal.hidden && e.key === 'Escape') closeArtEditModal();
-  });
+  const artEditModal = new window.App.ArtEditModal($('#art-edit-modal'), { art });
 
   // Shared by every Unicode Art tile across all three sub-tabs (全て/お気に
   // 入り/マイリスト): rename, share, per-list add/remove (uses artLists --
@@ -211,7 +186,7 @@ async function main() {
     const work = art.items.find((w) => w.id === id);
     if (!work) return [];
     const items = [
-      { label: '📝 編集', onClick: () => openArtEditModal(work) },
+      { label: '📝 編集', onClick: () => artEditModal.open(work) },
       { label: '✎ 名前を変更', onClick: () => renameArt(work) },
       {
         label: '🔗 共有用リンクをコピー',
