@@ -70,6 +70,6 @@ class UnicodeArt {
 }
 
 window.App = window.App || {};
-window.App.Art = { UnicodeArt };
+window.App.Artworks = { UnicodeArt };
 
 })();
