@@ -23,7 +23,7 @@ const CharBoard = window.App.CharBoard;
 const TileBoard = window.App.TileBoard;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
-const { CurrentPanel } = window.App;
+const { CurrentPanel, HistoryPanel } = window.App;
 
 async function main() {
   await D.loadCore();
@@ -178,14 +178,14 @@ async function main() {
   // ---- color-coding mode (none / category / age) -------------------------
   colorMode.subscribe(() => {
     drawFav();
-    drawHist();
+    historyPanel.render();
     currentPanel.render(output.ta.value);
   });
 
   // ---- お気に入りハイライト (符号表/入力内容/入力履歴 only; off by default) ----
   favHighlight.subscribe(() => {
     grid.rerender();
-    drawHist();
+    historyPanel.render();
     currentPanel.render(output.ta.value);
   });
 
@@ -196,7 +196,6 @@ async function main() {
   const mylistRenameBtn = $('#mylist-rename');
   const mylistDeleteBtn = $('#mylist-delete');
   const mylistStatus = $('#mylist-status');
-  const histBoard = $('#history-board');
 
   function renderMyListControls() {
     mylistSelect.innerHTML = mylists.lists.map((list) => {
@@ -221,15 +220,18 @@ async function main() {
     emptyHtml: `${mylists.activeLabel} はまだありません。<br>文字を右クリック（または長押し）して「${mylists.activeLabel}に追加」してください。`,
     highlight: false,
   });
-  const drawHist = () => CharBoard.render(histBoard, history.list, {
-    mylists, colorMode,
-    emptyHtml: '入力履歴はまだありません。<br>文字を入力すると、ここに新しい順で表示されます。',
-    highlight: favHighlight.get(),
+
+  // ---- 入力履歴 panel ------------------------------------------------------
+  const historyPanel = new HistoryPanel($('#history-board'), {
+    history, mylists, colorMode, favHighlight,
+    onInsert: insert,
+    onDetail: (cp) => modal.open(cp),
+    onReveal: (cp) => revealInAll(cp),
+    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
   });
 
   // mylist changes affect the badge on all three boards
-  mylists.subscribe(() => { renderMyListControls(); drawFav(); drawHist(); currentPanel.render(output.ta.value); });
-  history.subscribe(drawHist);
+  mylists.subscribe(() => { renderMyListControls(); drawFav(); historyPanel.render(); currentPanel.render(output.ta.value); });
   mylistSelect.addEventListener('change', () => { mylists.setActive(mylistSelect.value); });
   mylistAddBtn.addEventListener('click', () => {
     const suggested = nextMylistName(mylists.lists);
@@ -251,7 +253,7 @@ async function main() {
     mylists.removeList(active.id);
   });
   drawFav();
-  drawHist();
+  historyPanel.render();
   renderMyListControls();
 
   CharBoard.bind(favBoard, insert, (cp) => [
@@ -261,16 +263,6 @@ async function main() {
     { label: '次へ移動 →', onClick: () => mylists.move(cp, 1) },
     { label: `${mylists.activeList.icon} ${mylists.activeList.name}から外す`, onClick: () => mylists.remove(cp) },
   ]);
-  CharBoard.bind(histBoard, insert, (cp, x, y) => [
-    { label: '詳細を表示', onClick: () => modal.open(cp) },
-    { label: '符号表', onClick: () => revealInAll(cp) },
-    { label: 'マイリストへ追加…', onClick: () => MyListMenu.openForCp(mylists, cp, x, y) },
-    { label: '履歴から削除', onClick: () => history.remove(cp) },
-  ]);
-
-  $('#clear-history').addEventListener('click', () => {
-    if (history.list.length) history.clear();
-  });
 
   // ---- Unicode Art (saved output-area snapshots, shown as tiles) --------
   function insertArt(id) {
