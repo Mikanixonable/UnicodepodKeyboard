@@ -18,9 +18,9 @@ open index.html
 
 ## 実装の入口
 
-- `index.html`: UI 骨格と script 読み込み
-- `css/styles.css`: レイアウトと見た目
-- `js/app.js`: 各ストア・各コンポーネントの生成と結線のみを行うエントリーポイント（229行）
+- `index.html`: UI 骨格と script/link 読み込み
+- `css/`: レイアウトと見た目。セクションごとに分割済み（`base.css` / `layout.css` / `output.css` / `inputarea.css` / `blockheader.css` / `blockpopup.css` / `legend.css` / `blocksidebar.css` / `grid.css` / `charboard.css` / `art.css` / `menu.css` / `modal.css` / `convert.css` / `toast.css` / `loading.css`、横断的な `responsive.css` / `motion.css`、希少スクリプト用フォント面のみを扱う `fonts-extended.css`）。`index.html` の `<link>` 順がそのままカスケード順になるので、分割ファイルを追加・変更する際は元の並びを崩さないこと。
+- `js/app.js`: 各ストア・各コンポーネントの生成と結線のみを行うエントリーポイント
 
 
 ---
