@@ -5,7 +5,7 @@
 //
 // Bump CACHE_VERSION whenever any precached file changes so clients pick up
 // the new versions instead of serving stale ones from the old cache.
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = `unicodepod-${CACHE_VERSION}`;
 
 // App shell: everything needed for the app to boot and be usable offline.
@@ -18,7 +18,24 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/styles.css',
+  './css/base.css',
+  './css/loading.css',
+  './css/layout.css',
+  './css/output.css',
+  './css/inputarea.css',
+  './css/blockheader.css',
+  './css/blockpopup.css',
+  './css/legend.css',
+  './css/blocksidebar.css',
+  './css/grid.css',
+  './css/charboard.css',
+  './css/art.css',
+  './css/menu.css',
+  './css/modal.css',
+  './css/convert.css',
+  './css/toast.css',
+  './css/responsive.css',
+  './css/motion.css',
   './css/fonts-extended.css',
   './data/segments.js',
   './data/blocks.js',
