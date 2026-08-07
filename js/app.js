@@ -23,6 +23,7 @@ const CharBoard = window.App.CharBoard;
 const TileBoard = window.App.TileBoard;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
+const { CurrentPanel } = window.App;
 
 async function main() {
   await D.loadCore();
@@ -44,28 +45,31 @@ async function main() {
   const art = new UnicodeArt();
   const artLists = new ArtLists();
   const artPatterns = new ArtPatterns();
-  const currentBoard = $('#current-board');
   let revealInAll = null;
   let closeMobileDrawers = null;
 
-  function drawCurrent(text) {
-    CharBoard.render(currentBoard, distinctCodepoints(text), {
-      mylists, colorMode,
-      emptyHtml: '出力欄に文字を入力すると、ここに使われている文字が表示されます。',
-      highlight: favHighlight.get(),
-    });
-  }
+  // Every app-driven insertion records the character into history.
+  const insert = (cp) => { output.insert(String.fromCodePoint(cp)); history.record(cp); };
+
+  // ---- 入力内容 panel ------------------------------------------------------
+  // Created before OutputArea: its onChange fires synchronously during
+  // construction (initial updateCount() call), so anything it touches
+  // must already exist.
+  const currentPanel = new CurrentPanel($('#current-board'), {
+    mylists, colorMode, favHighlight,
+    onInsert: insert,
+    onDetail: (cp) => modal.open(cp),
+    onReveal: (cp) => revealInAll(cp),
+    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
+  });
 
   // ---- output area -------------------------------------------------------
   const output = new OutputArea($('#output'), {
     countEl: $('#count'),
     onCopyDone: () => Toast.show('コピーしました'),
     onPasteFail: () => Toast.show('クリップボードを読み取れませんでした（Cmd/Ctrl+V で貼付けてください）'),
-    onChange: drawCurrent,
+    onChange: (text) => currentPanel.render(text),
   });
-
-  // Every app-driven insertion records the character into history.
-  const insert = (cp) => { output.insert(String.fromCodePoint(cp)); history.record(cp); };
 
   $('#copy-btn').addEventListener('click', () => output.copy());
   $('#paste-btn').addEventListener('click', () => output.paste());
@@ -175,14 +179,14 @@ async function main() {
   colorMode.subscribe(() => {
     drawFav();
     drawHist();
-    drawCurrent(output.ta.value);
+    currentPanel.render(output.ta.value);
   });
 
   // ---- お気に入りハイライト (符号表/入力内容/入力履歴 only; off by default) ----
   favHighlight.subscribe(() => {
     grid.rerender();
     drawHist();
-    drawCurrent(output.ta.value);
+    currentPanel.render(output.ta.value);
   });
 
   // ---- mylist & history keyboards ---------------------------------------
@@ -224,7 +228,7 @@ async function main() {
   });
 
   // mylist changes affect the badge on all three boards
-  mylists.subscribe(() => { renderMyListControls(); drawFav(); drawHist(); drawCurrent(output.ta.value); });
+  mylists.subscribe(() => { renderMyListControls(); drawFav(); drawHist(); currentPanel.render(output.ta.value); });
   history.subscribe(drawHist);
   mylistSelect.addEventListener('change', () => { mylists.setActive(mylistSelect.value); });
   mylistAddBtn.addEventListener('click', () => {
@@ -250,11 +254,6 @@ async function main() {
   drawHist();
   renderMyListControls();
 
-  CharBoard.bind(currentBoard, insert, (cp, x, y) => [
-    { label: '詳細を表示', onClick: () => modal.open(cp) },
-    { label: '符号表', onClick: () => revealInAll(cp) },
-    { label: 'マイリストへ追加…', onClick: () => MyListMenu.openForCp(mylists, cp, x, y) },
-  ]);
   CharBoard.bind(favBoard, insert, (cp) => [
     { label: '詳細を表示', onClick: () => modal.open(cp) },
     { label: '符号表', onClick: () => revealInAll(cp) },
@@ -780,7 +779,7 @@ async function main() {
   $('#loading').remove();
 
   // debug handle (harmless in production; used by tests)
-  window.__app = { output, mylists, history, grid, header, modal, insert, drawCurrent };
+  window.__app = { output, mylists, history, grid, header, modal, insert, drawCurrent: (text) => currentPanel.render(text) };
 }
 
 // Unicode Art tiles: each is a saved whole-string snapshot of the output
