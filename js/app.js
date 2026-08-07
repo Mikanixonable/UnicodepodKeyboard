@@ -23,7 +23,7 @@ const CharBoard = window.App.CharBoard;
 const TileBoard = window.App.TileBoard;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
-const { CurrentPanel, HistoryPanel } = window.App;
+const { CurrentPanel, HistoryPanel, MyListPanel } = window.App;
 
 async function main() {
   await D.loadCore();
@@ -177,7 +177,7 @@ async function main() {
 
   // ---- color-coding mode (none / category / age) -------------------------
   colorMode.subscribe(() => {
-    drawFav();
+    mylistPanel.render();
     historyPanel.render();
     currentPanel.render(output.ta.value);
   });
@@ -189,38 +189,6 @@ async function main() {
     currentPanel.render(output.ta.value);
   });
 
-  // ---- mylist & history keyboards ---------------------------------------
-  const favBoard = $('#fav-board');
-  const mylistSelect = $('#mylist-select');
-  const mylistAddBtn = $('#mylist-add');
-  const mylistRenameBtn = $('#mylist-rename');
-  const mylistDeleteBtn = $('#mylist-delete');
-  const mylistStatus = $('#mylist-status');
-
-  function renderMyListControls() {
-    mylistSelect.innerHTML = mylists.lists.map((list) => {
-      const count = list.items.length;
-      const label = `${list.icon} ${list.name}`;
-      return `<option value="${list.id}">${escapeHtml(label)}</option>`;
-    }).join('');
-    mylistSelect.value = mylists.activeId;
-    const active = mylists.activeList;
-    mylistStatus.textContent = `${active.icon} ${active.name} ・ ${active.items.length} 件`;
-    mylistDeleteBtn.disabled = !mylists.canDeleteActive();
-    mylistDeleteBtn.title = mylists.canDeleteActive() ? `${active.name} を削除` : 'お気に入りは削除できません';
-    mylistRenameBtn.disabled = active.builtIn;
-    mylistRenameBtn.title = active.builtIn ? 'お気に入りは名前を変更できません' : `${active.name} の名前を変更`;
-  }
-
-  // false: every item shown here is already a member of whichever list is
-  // active (お気に入り or another マイリスト), so highlighting them all
-  // would just be noise -- see CharBoard.render's `highlight` param.
-  const drawFav = () => CharBoard.render(favBoard, mylists.activeList.items, {
-    mylists, colorMode,
-    emptyHtml: `${mylists.activeLabel} はまだありません。<br>文字を右クリック（または長押し）して「${mylists.activeLabel}に追加」してください。`,
-    highlight: false,
-  });
-
   // ---- 入力履歴 panel ------------------------------------------------------
   const historyPanel = new HistoryPanel($('#history-board'), {
     history, mylists, colorMode, favHighlight,
@@ -230,39 +198,18 @@ async function main() {
     onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
   });
 
-  // mylist changes affect the badge on all three boards
-  mylists.subscribe(() => { renderMyListControls(); drawFav(); historyPanel.render(); currentPanel.render(output.ta.value); });
-  mylistSelect.addEventListener('change', () => { mylists.setActive(mylistSelect.value); });
-  mylistAddBtn.addEventListener('click', () => {
-    const suggested = nextMylistName(mylists.lists);
-    const name = window.prompt('新しいマイリスト名を入力してください', suggested);
-    if (!name) return;
-    mylists.createList(name);
+  // ---- マイリスト panel ----------------------------------------------------
+  const mylistPanel = new MyListPanel($('#panel-fav'), {
+    mylists, colorMode,
+    onInsert: insert,
+    onDetail: (cp) => modal.open(cp),
+    onReveal: (cp) => revealInAll(cp),
   });
-  mylistRenameBtn.addEventListener('click', () => {
-    const active = mylists.activeList;
-    if (!active || active.builtIn) return;
-    const name = window.prompt('新しい名前を入力してください', active.name);
-    if (!name) return;
-    mylists.renameList(active.id, name);
-  });
-  mylistDeleteBtn.addEventListener('click', () => {
-    const active = mylists.activeList;
-    if (!active || !mylists.canDeleteActive()) return;
-    if (!window.confirm(`「${active.name}」を削除しますか？`)) return;
-    mylists.removeList(active.id);
-  });
-  drawFav();
-  historyPanel.render();
-  renderMyListControls();
 
-  CharBoard.bind(favBoard, insert, (cp) => [
-    { label: '詳細を表示', onClick: () => modal.open(cp) },
-    { label: '符号表', onClick: () => revealInAll(cp) },
-    { label: '← 前へ移動', onClick: () => mylists.move(cp, -1) },
-    { label: '次へ移動 →', onClick: () => mylists.move(cp, 1) },
-    { label: `${mylists.activeList.icon} ${mylists.activeList.name}から外す`, onClick: () => mylists.remove(cp) },
-  ]);
+  // mylist changes affect the badge on all three boards
+  mylists.subscribe(() => { mylistPanel.render(); historyPanel.render(); currentPanel.render(output.ta.value); });
+  mylistPanel.render();
+  historyPanel.render();
 
   // ---- Unicode Art (saved output-area snapshots, shown as tiles) --------
   function insertArt(id) {
