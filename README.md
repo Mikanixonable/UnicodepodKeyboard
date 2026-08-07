@@ -261,6 +261,7 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 - [data/categories.js](data/categories.js): General Category のランレングス圧縮データ。
 - [data/names.js](data/names.js): 文字名の遅延ロード対象。
 - [data/block_names_ja.js](data/block_names_ja.js): ブロック名の日本語訳。
+- [js/convert.js](js/convert.js): 「文字変換」タブの変換スタイル定義（文字単位の置換テーブル。永続化なし）。
 
 ### 2. 状態層
 

@@ -2409,6 +2409,14 @@ button {
   overflow-x: auto;
 }
 
+/* ---------- 文字変換タブ ---------- */
+.convert-form {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px clamp(10px, 3vw, 20px);
+}
+
 .pattern-help {
   margin-bottom: 6px;
   font-size: .8rem;

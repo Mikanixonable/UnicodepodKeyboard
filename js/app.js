@@ -15,6 +15,7 @@ const { UnicodeArt } = window.App.Art;
 const { ArtLists } = window.App.ArtLists;
 const { ArtPatterns, sanitizeName: sanitizePatternName } = window.App.ArtPatterns;
 const PatternEngine = window.App.ArtPatterns.Engine;
+const { STYLES: CONVERT_STYLES } = window.App.Convert;
 const UrlState = window.App.UrlState;
 const { escapeHtml, bindLongPressMenu } = window.App.Util;
 
@@ -693,6 +694,31 @@ async function main() {
     if (!patternEditModal.hidden && e.key === 'Escape') closePatternEditModal();
   });
 
+  // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
+  const convertInput = $('#convert-input');
+  const convertOutput = $('#convert-output');
+  const convertStyleSelect = $('#convert-style-select');
+  convertStyleSelect.innerHTML = CONVERT_STYLES.map((s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join('');
+
+  $('#convert-run-btn').addEventListener('click', () => {
+    const text = convertInput.value;
+    if (!text) { showToast('変換前の文字列が空です'); return; }
+    const style = CONVERT_STYLES.find((s) => s.id === convertStyleSelect.value) || CONVERT_STYLES[0];
+    convertOutput.value = style.convert(text);
+  });
+  $('#convert-copy-btn').addEventListener('click', async () => {
+    if (!convertOutput.value) { showToast('変換後の文字列が空です'); return; }
+    const ok = await copyTextToClipboard(convertOutput.value);
+    showToast(ok ? 'コピーしました' : 'コピーに失敗しました');
+  });
+  $('#convert-insert-btn').addEventListener('click', () => {
+    const text = convertOutput.value;
+    if (!text) { showToast('変換後の文字列が空です'); return; }
+    output.insert(text);
+    for (const cp of distinctCodepoints(text)) history.record(cp);
+    showToast('出力部へ挿入しました');
+  });
+
   // ---- font toggle (system glyphs vs installed Noto fonts) --------------
   setupFontToggle();
   setupThemeToggle();
@@ -713,6 +739,7 @@ async function main() {
   const panels = {
     all: $('#panel-all'), current: $('#panel-current'),
     history: $('#panel-history'), fav: $('#panel-fav'), art: $('#panel-art'),
+    convert: $('#panel-convert'),
   };
   let currentMode = 'all';
   const setMode = (mode, updateUrl = true) => {

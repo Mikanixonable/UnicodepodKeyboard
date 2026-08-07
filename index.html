@@ -123,6 +123,7 @@
           <button type="button" class="mode-tab" data-mode="history" role="tab">入力履歴</button>
           <button type="button" class="mode-tab" data-mode="fav" role="tab">マイリスト</button>
           <button type="button" class="mode-tab" data-mode="art" role="tab">Unicode Art</button>
+          <button type="button" class="mode-tab" data-mode="convert" role="tab">文字変換</button>
         </div>
 
         <div id="panel-all" class="panel">
@@ -173,6 +174,35 @@
               <button type="button" id="pattern-add-btn" class="btn small">＋ 作成</button>
             </div>
             <div id="pattern-board" class="pattern-board"></div>
+          </div>
+        </div>
+
+        <div id="panel-convert" class="panel" hidden>
+          <div class="board-bar">
+            <span class="board-hint">文字列に含まれる文字を、別のスタイルの文字に変換します。</span>
+          </div>
+          <div class="convert-form">
+            <label class="pattern-field">
+              <span class="pattern-field-label">変換前</span>
+              <textarea id="convert-input" class="art-edit-textarea" rows="4" spellcheck="false"
+                placeholder="変換したい文字列を入力してください"></textarea>
+            </label>
+            <div class="pattern-mode-row">
+              <span class="pattern-field-label">スタイル</span>
+              <select id="convert-style-select" class="mylist-select"></select>
+            </div>
+            <div class="art-edit-actions">
+              <button type="button" id="convert-run-btn" class="btn primary">変換</button>
+            </div>
+            <label class="pattern-field">
+              <span class="pattern-field-label">変換後</span>
+              <textarea id="convert-output" class="art-edit-textarea" rows="4" spellcheck="false"
+                readonly placeholder="「変換」を押すとここに表示されます"></textarea>
+            </label>
+            <div class="art-edit-actions">
+              <button type="button" id="convert-copy-btn" class="btn">コピー</button>
+              <button type="button" id="convert-insert-btn" class="btn primary">出力部へ挿入</button>
+            </div>
           </div>
         </div>
       </section>
@@ -280,6 +310,7 @@
   <script src="js/art.js" defer></script>
   <script src="js/artlists.js" defer></script>
   <script src="js/artpatterns.js" defer></script>
+  <script src="js/convert.js" defer></script>
   <script src="js/grid.js" defer></script>
   <script src="js/blocks.js" defer></script>
   <script src="js/modal.js" defer></script>
