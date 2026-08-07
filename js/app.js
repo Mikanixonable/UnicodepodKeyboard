@@ -21,6 +21,7 @@ const { escapeHtml, bindLongPressMenu, distinctCodepoints, copyText: copyTextToC
 const Toast = window.App.Toast;
 const CharBoard = window.App.CharBoard;
 const TileBoard = window.App.TileBoard;
+const ArtShare = window.App.ArtShare;
 
 async function main() {
   await D.loadCore();
@@ -356,7 +357,7 @@ async function main() {
       {
         label: '🔗 共有用リンクをコピー',
         onClick: async () => {
-          const ok = await copyTextToClipboard(buildArtShareUrl(work.text));
+          const ok = await copyTextToClipboard(ArtShare.buildUrl(work.text));
           Toast.show(ok ? '共有用リンクをコピーしました' : 'リンクのコピーに失敗しました');
         },
       },
@@ -810,18 +811,17 @@ async function main() {
   });
   setMode(UrlState.get('mode') || 'all');
 
-  // Shared Unicode Art link (see buildArtShareUrl): load the shared text
-  // into the output area and land on the Art tab, then strip the `art`
-  // param so a later reload/back-navigation doesn't re-insert it again.
-  // It's shown, not auto-saved -- the recipient decides whether to keep it
-  // via the normal "＋ 現在の出力部を保存" button, same as any other output.
-  const sharedArt = UrlState.get('art');
-  if (sharedArt) {
-    output.insert(sharedArt);
-    for (const cp of distinctCodepoints(sharedArt)) history.record(cp);
-    setMode('art');
-    UrlState.set('art', null);
-  }
+  // Shared Unicode Art link: load the shared text into the output area and
+  // land on the Art tab. It's shown, not auto-saved -- the recipient decides
+  // whether to keep it via the normal "＋ 現在の出力部を保存" button, same as
+  // any other output.
+  ArtShare.consume({
+    onReceive: (text) => {
+      output.insert(text);
+      for (const cp of distinctCodepoints(text)) history.record(cp);
+      setMode('art');
+    },
+  });
 
   revealInAll = (cp, flash = true) => {
     setMode('all');
@@ -992,17 +992,6 @@ function renderArtBoard(el, items, emptyHtml) {
       textEl.style.fontSize = `${fontSize * scale}px`;
     }
   }
-}
-
-// Builds a self-contained shareable URL: #mode=art&art=<text>, so opening it
-// lands directly on the Unicode Art tab with the shared text ready to view
-// (see the "art" URL param handling in main()). URLSearchParams handles the
-// percent-encoding (including astral/surrogate-pair characters) itself.
-function buildArtShareUrl(text) {
-  const params = new URLSearchParams();
-  params.set('mode', 'art');
-  params.set('art', text);
-  return `${location.origin}${location.pathname}${location.search}#${params.toString()}`;
 }
 
 main().catch((err) => {
