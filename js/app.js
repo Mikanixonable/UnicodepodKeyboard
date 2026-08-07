@@ -168,7 +168,7 @@ async function main() {
 
   // ---- Unicode Art panel (作品ビュー: ボード描画・タイルメニュー・マイリスト
   // CRUD・作品保存・作品/パターン工房のサブタブ切替) -----------------------
-  const artPanel = new ArtPanel($('#panel-art'), {
+  new ArtPanel($('#panel-art'), {
     art, artLists, artEditModal, inserter,
     getOutputText: () => output.ta.value,
   });
@@ -177,12 +177,12 @@ async function main() {
   const patternEditModal = new PatternEditModal($('#pattern-edit-modal'), { artPatterns });
 
   // ---- パターン工房のボード ------------------------------------------------
-  const patternPanel = new PatternPanel($('#pattern-board'), {
+  new PatternPanel($('#pattern-board'), {
     artPatterns, art, patternEditModal, inserter,
   });
 
   // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
-  const convertPanel = new ConvertPanel({ inserter });
+  new ConvertPanel({ inserter });
 
   // ---- display settings (font mode / theme / fav highlight toggles) -----
   DisplaySettings.init({ favHighlight });

@@ -4,7 +4,7 @@ const Toast = window.App.Toast;
 const Board = window.App.Board;
 const ArtShare = window.App.ArtShare;
 const { openMenu } = window.App.Menu;
-const { escapeHtml, distinctCodepoints, copyText, nextListName } = window.App.Util;
+const { escapeHtml, copyText, nextListName } = window.App.Util;
 
 // Unicode Art tiles: each is a saved whole-string snapshot of the output
 // area (not per-codepoint like the other boards), so it gets its own
@@ -223,8 +223,6 @@ window.App.ArtPanel = class ArtPanel {
     };
     artSubtabs.forEach((b) => b.addEventListener('click', () => setArtSubview(b.dataset.artview)));
   }
-
-  render() {}
 };
 
 })();

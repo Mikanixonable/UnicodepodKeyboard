@@ -139,6 +139,4 @@ window.App.PatternPanel = class PatternPanel {
   }
 };
 
-window.App.PatternPanel.MODE_LABELS = PATTERN_MODE_LABELS;
-
 })();
