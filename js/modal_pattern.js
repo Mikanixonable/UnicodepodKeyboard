@@ -23,7 +23,10 @@ window.App.PatternEditModal = class PatternEditModal {
     for (const input of [this.nameInput, this.bodyInput, this.previewSample])
       input.addEventListener('input', () => this.renderPreview());
     el.querySelector('#pattern-reroll-btn').addEventListener('click', () => this.renderPreview());
-    el.querySelector('#pattern-add-btn').addEventListener('click', () => this.open(null));
+    // 「＋ 作成」ボタンはモーダル自身ではなく Art タブのパターン工房ボード
+    // 側（js/panel_art.js が描画する #pattern-add-btn）にあるため、
+    // モーダルの DOM 部分木に閉じた el.querySelector では見つからない。
+    document.querySelector('#pattern-add-btn').addEventListener('click', () => this.open(null));
     el.querySelector('#pattern-edit-close').addEventListener('click', () => this.close());
     el.querySelector('.modal-backdrop').addEventListener('click', () => this.close());
     el.querySelector('#pattern-edit-save').addEventListener('click', () => {
