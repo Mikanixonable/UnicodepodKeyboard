@@ -96,3 +96,10 @@
   border-color: color-mix(in srgb, var(--fav) 60%, var(--border));
 }
 
+/* 共通の .modal-box は border 色が var(--border) 一本のみで、ライトモードでは
+   淡すぎてほぼ見えず、輪郭が box-shadow のぼかしだけで構成されて見える。
+   モーダルは画面から浮いた存在であるべきなので、はっきり縁取る。 */
+.convert-style-box {
+  border-color: var(--text);
+}
+

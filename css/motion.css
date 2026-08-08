@@ -68,7 +68,6 @@
 .block-search,
 .jump,
 .mylist-select,
-.block-sidebar,
 .fav-board,
 .block-legend {
   box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);

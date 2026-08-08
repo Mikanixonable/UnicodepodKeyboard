@@ -57,7 +57,6 @@
 .block-sidebar .plane-jump {
   flex: none;
   padding: 8px;
-  border-bottom: 1px solid var(--border);
 }
 
 /* drag-to-reorder feedback in the favorites tab */
