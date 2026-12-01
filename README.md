@@ -14,22 +14,34 @@ open index.html
 ## 読むもの
 
 - [SPEC.md](SPEC.md): UI・機能・名称・データ構成をまとめた正本
+- この README の末尾「WebUIの構造メモ」: 実装の層とファイルの対応
 - [dev.md](dev.md): 開発メモと未対応タスク
 
 ## 実装の入口
 
-- `index.html`: UI 骨格と script 読み込み
+- `index.html`: UI 骨格、アイコンの SVG スプライト、script 読み込み
 - `css/styles.css`: 配色などの変数、レイアウト、全コンポーネントの見た目
 - `js/app.js`: 各機能の結線
+
+## いまの画面
+
+- 出力部、入力部（`符号表` / `文字リスト` / `Unicode Art` の 3 タブ）、左の「表示」と右の「移動と検索」の 2 つのサイドバー。幅 1100px 以上では両方を常設し、それより狭い画面では左右から引き出す。
+- 符号表は 16 列（幅 768px 以下は 8 列）の仮想スクロール。
+- 見た目は、枠線のない角丸と、浮く面だけのガラス。色は意味がある所だけに使う（決まりは [SPEC.md](SPEC.md) §2.1、操作の決まりは §2.2）。
 
 
 ---
 
-# Unicode Input App — 要件定義書
+# Unicode Input App — 要件定義書（開発当初の記録）
 
-> このドキュメントは、単独で文脈が読み取れることを目的とした要件のまとめである。
-> 次工程（詳細設計）はこの文書のみを参照すれば全体像が把握できるように記述する。
-> 未確定事項・設計判断の根拠・却下した代替案も明記する。
+> **これは開発当初の要件定義で、現在の実装とは一致しない箇所がある。**
+> 画面構成、操作、永続化などの現在の仕様は [SPEC.md](SPEC.md) を正とする。
+> 設計判断の根拠と却下した代替案（特に §4 の収録範囲とフォント）の記録として残している。
+>
+> 主な違い: 画面は 2 領域ではなく左右のサイドバーを持つ（§3・§14）。符号表のコードポイントは既定で非表示で、
+> 文字詳細は長押し/右クリックのメニューから開く（§7・§9）。お気に入りは複数のマイリストになり、保存対象も増えた（§10〜§12）。
+> ブロック一覧のプルダウンは右サイドバーの検索に統合した（§8）。狭い画面の符号表は 8 列（§14）。
+> 共有リンクと同梱フォントは実装済み（§17）。
 
 ---
 
@@ -251,7 +263,7 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 
 # WebUIの構造メモ
 
-このアプリは、`index.html` を入口にした classic script 構成で、`window.App.*` 名前空間に機能を分割している。大きくは「データ層」「状態層」「表示層」「接続層」に分けて考えると追いやすい。
+このアプリは、`index.html` を入口にした classic script 構成で、`window.App.*` 名前空間に機能を分割している。大きくは「データ層」「状態層」「表示層」「接続層」に分けて考えると追いやすい。この節は現在の実装に合わせて保守する。
 
 ### 1. データ層
 
@@ -262,7 +274,9 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 - [data/segments.js](data/segments.js): 収録範囲の単一の真実。
 - [data/blocks.js](data/blocks.js): Unicode ブロック定義。
 - [data/categories.js](data/categories.js): General Category のランレングス圧縮データ。
-- [data/names.js](data/names.js): 文字名の遅延ロード対象。
+- [data/names.js](data/names.js) / [data/descriptions.js](data/descriptions.js): 文字名と説明の遅延ロード対象。
+- [data/age.js](data/age.js): 文字が追加されたバージョン。
+- [data/pua_fonts.js](data/pua_fonts.js): 同梱 PUA フォントの収録範囲（[tools/build_pua_font.mjs](tools/build_pua_font.mjs) で生成）。
 - [data/block_names_ja.js](data/block_names_ja.js): ブロック名の日本語訳。
 
 ### 2. 状態層
@@ -271,18 +285,24 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 - [js/favorites.js](js/favorites.js): 文字マイリスト（既定のお気に入りを含む）の永続化と購読。
 - [js/history.js](js/history.js): 入力履歴の永続化と購読。
 - [js/art.js](js/art.js) / [js/artlists.js](js/artlists.js): Unicode Art の作品とそのマイリストの永続化と購読。
+- [js/blockfavorites.js](js/blockfavorites.js): お気に入りブロックと並び順。
+- [js/colormode.js](js/colormode.js) / [js/favhighlight.js](js/favhighlight.js): 色分けの方式と、「リスト印」の表示状態。
+- [js/urlstate.js](js/urlstate.js): URL ハッシュに持つ状態。
 - [js/artpatterns.js](js/artpatterns.js): パターン工房。パターン定義の永続化と、展開エンジン（`{参照}`・`[ランダム選択]`・`{_}` を含む「技」の適用。SPEC.md §4.4 参照）。
 
 ### 3. 表示層
 
 - [js/grid.js](js/grid.js): 「符号表」タブの仮想スクロールグリッド（16 列、狭い画面は 8 列）。セル描画、リスト印、長押し/右クリックメニュー、ブロックヘッダー連動、現在位置へのジャンプを担当する。
-- [js/blocks.js](js/blocks.js): ブロックヘッダーと右の移動ドック（`BlockSidebar`）。現在表示中のブロック名、ブロック名・コードポイント・文字の検索、面/現在地ショートカットを担当する。
+- [js/blocks.js](js/blocks.js): ブロックヘッダー、色分けの凡例（`Legend`）、右の移動ドック（`BlockSidebar`）。現在表示中のブロック名、ブロック名・コードポイント・文字の検索、面/現在地ショートカットを担当する。
 - [js/modal.js](js/modal.js): 文字詳細モーダル。名称、分類、UTF-8/UTF-16、前後移動、マイリスト操作を担当する。
-- [js/menu.js](js/menu.js): 浮いた共有コンテキストメニュー。
+- [js/menu.js](js/menu.js): 浮いた共有コンテキストメニュー（見出し、チェック項目、2 回押しの削除項目）。
+- [js/util.js](js/util.js): 共通処理（HTML エスケープ、保存、アイコン、長押しメニュー、押し続けの繰り返し、2 回押しの削除、セグメントのレンズ）。最初に読み込む。
+- [css/styles.css](css/styles.css): 配色などの変数と全コンポーネントの見た目。角丸は `--R` / `--R-out`、動きは `--spring`。
+- [css/fonts-extended.css](css/fonts-extended.css) / [css/fonts-pua.css](css/fonts-pua.css): 同梱フォントの定義。
 
 ### 4. 接続層
 
-- [js/app.js](js/app.js): 各モジュールの生成と結線、タブ切り替え、フォント切り替え、出力欄と各ボードの同期を担当する。
+- [js/app.js](js/app.js): 各モジュールの生成と結線、タブとサイドバーの開閉、表示設定の切り替え、出力欄と各一覧の同期を担当する。文字リスト、作品、パターン工房の画面もここで描画する。
 - [index.html](index.html): UI の骨格と script 読み込み順の定義。
 
 ### 5. 機能名の整理
@@ -304,6 +324,6 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 - 表示部は `render*`、状態更新は `set*` / `update*` / `toggle*` / `move*` に寄せる
 - 入力欄のコードポイントは `cp`、コードポイント配列は `list`、ブロックは `block`、グループは `group` を使う
 - 「現在表示中」を表すものは `current`、「上端に来ている位置」は `top`、「詳細表示」は `modal` に寄せる
-- DOM 生成と副作用は各コンポーネント内に閉じ、`app.js` は結線だけにする
+- DOM 生成と副作用は各コンポーネント内に閉じ、`app.js` は結線にとどめることを目標にする（現状は一部の画面の描画も `app.js` にある）
 
 この整理を基準にすると、今後の追加は「どの層の責務か」を先に決めてから実装しやすい。
