@@ -1,15 +1,13 @@
-// Whether favorited characters get a highlight in the 符号表/入力内容/
-// 入力履歴 boards. Off by default -- the highlight was previously always
-// on, but tends to be visual noise for people who use mylists heavily
-// (every glyph in the board ends up marked). Persisted + subscribable, same
-// pattern as ColorMode.
+// Whether cells show list marks (the "リスト印" switch). On by default; a
+// previously saved choice is kept. Persisted + subscribable, same pattern as
+// ColorMode.
 
 (function () {
 
 const KEY = 'unicode-app:fav-highlight:v1';
 
 function load() {
-  return window.App.Util.storage.get(KEY, null) === '1';
+  return window.App.Util.storage.get(KEY, null) !== '0';
 }
 
 class FavHighlight {

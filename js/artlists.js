@@ -177,11 +177,32 @@ class ArtLists {
     return true;
   }
 
+  // Replaces a list's contents (used to undo removals, order included).
+  setItems(id, items) {
+    const list = this.findList(id);
+    if (!list) return;
+    list.items = uniqueStrings(items);
+    list.set = new Set(list.items);
+    this.save();
+    this.emit();
+  }
+
   removeList(id) {
     const list = this.findList(id);
     if (!list || list.builtIn) return false;
     this.state.lists = this.state.lists.filter((item) => item.id !== id);
     if (!this.findList(this.state.activeId)) this.state.activeId = DEFAULT_LIST_ID;
+    this.save();
+    this.emit();
+    return true;
+  }
+
+  // Puts a previously removed list back at its old position (undo).
+  restoreList(data, index = this.state.lists.length) {
+    if (!data || this.findList(data.id)) return false;
+    const list = makeList(data);
+    this.state.lists.splice(Math.max(0, Math.min(index, this.state.lists.length)), 0, list);
+    this.state.activeId = list.id;
     this.save();
     this.emit();
     return true;

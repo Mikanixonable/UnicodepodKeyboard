@@ -19,7 +19,7 @@ open index.html
 ## 実装の入口
 
 - `index.html`: UI 骨格と script 読み込み
-- `css/styles.css`: レイアウトと見た目
+- `css/styles.css`: 配色などの変数、レイアウト、全コンポーネントの見た目
 - `js/app.js`: 各機能の結線
 
 
@@ -75,7 +75,7 @@ Unicode 文字をブラウザ上で閲覧・検索し、クリックで文字列
 - 未割り当ての**面 4–13** と、補助私用領域の**面 15–16** は除外（表示すべきものが無いため）。
 - 収録範囲は生成器（`tools/gen_data.py`）が算出して `data/segments.js` に出力し、フロント（`js/data.js`）がそれを読む。**範囲定義は生成器の一箇所に集約**（二重管理なし）。
 - **未割り当て・制御文字・サロゲート等「表示できないコードポイント」は空セルとして表示する**（後述 §7）。グリッド上の位置とコードポイントが 1:1 対応する。
-- グリフを持たない文字は**フォント依存**（豆腐 □ 許容）。「軽量」はローカルサーバー不要（file:// で開ける）という意味であり、文字の表示を犠牲にする方針ではない。CJK 統合漢字・絵文字のような大容量フォント（1書体十数MB）はローカルの Noto 参照に留めるが、西夏文字・変体仮名など約85種の希少・歴史的スクリプト用フォント、および記号・数字体系（マヤ数字・エーゲ数字等）・数学英数字記号・音楽記譜法（ビザンチン・後代ギリシャ等）用フォントは`fonts/*.woff2`として同梱し（合計約7MB、`tools/fetch_rare_fonts.py`で取得）、「拡張」フォントモードで有効化できる。CJK 統合漢字拡張B〜H（面2・3）は対象外（Noto Sans/Serif CJK 自体がこれらを一切カバーしないことを確認済みで、Noto の同梱では解決できないため。別途 HanaMin 等の非 Noto フォントが必要、§下記却下案参照）。
+- グリフを持たない文字は**フォント依存**（豆腐 □ 許容）。「軽量」はローカルサーバー不要（file:// で開ける）という意味であり、文字の表示を犠牲にする方針ではない。CJK 統合漢字・絵文字のような大容量フォント（1書体十数MB）はローカルの Noto 参照に留めるが、西夏文字・変体仮名など約85種の希少・歴史的スクリプト用フォント、および記号・数字体系（マヤ数字・エーゲ数字等）・数学英数字記号・音楽記譜法（ビザンチン・後代ギリシャ等）用フォントは`fonts/*.woff2`として同梱し（合計約7MB、`tools/fetch_rare_fonts.py`で取得）、「拡張」フォントモードで有効化できる。私用領域用に Catrinity のサブセット、Kreative Square の装飾字形サブセット、Font Awesome Free も同じモードで使う（`fonts/README.md`、再生成は `tools/build_pua_font.mjs`）。CJK 統合漢字拡張B〜H（面2・3）は対象外（Noto Sans/Serif CJK 自体がこれらを一切カバーしないことを確認済みで、Noto の同梱では解決できないため。別途 HanaMin 等の非 Noto フォントが必要、§下記却下案参照）。
 
 ### CJK/ハングルの名称
 CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名称がアルゴリズムで導出できるため
@@ -256,6 +256,9 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 ### 1. データ層
 
 - [js/data.js](js/data.js): Unicode の基礎データと共通ユーティリティ。コードポイントの範囲判定、分類、グリッド行計算、名称取得、属性色分けの判定を担当する中核。
+- [js/puaenv.js](js/puaenv.js): 私用領域の環境別の表示状況（色分け「iOS表示」と文字詳細の表）。
+- [data/pua_env.js](data/pua_env.js): 実機で確認した表示結果（手書き。追記方法はファイル冒頭のコメント）。
+- [data/pua_ios.js](data/pua_ios.js): iOS の同梱フォントが持つ私用領域の範囲（[tools/gen_pua_ios.mjs](tools/gen_pua_ios.mjs) で生成。出典は [amake/CodePointCoverage](https://github.com/amake/CodePointCoverage)、MIT）。
 - [data/segments.js](data/segments.js): 収録範囲の単一の真実。
 - [data/blocks.js](data/blocks.js): Unicode ブロック定義。
 - [data/categories.js](data/categories.js): General Category のランレングス圧縮データ。
@@ -265,17 +268,17 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 ### 2. 状態層
 
 - [js/output.js](js/output.js): 出力欄の状態管理。挿入、削除、Undo/Redo、コピー、貼り付け、文字数カウントを扱う。
-- [js/favorites.js](js/favorites.js): お気に入りの永続化と購読。
+- [js/favorites.js](js/favorites.js): 文字マイリスト（既定のお気に入りを含む）の永続化と購読。
 - [js/history.js](js/history.js): 入力履歴の永続化と購読。
 - [js/art.js](js/art.js) / [js/artlists.js](js/artlists.js): Unicode Art の作品とそのマイリストの永続化と購読。
 - [js/artpatterns.js](js/artpatterns.js): パターン工房。パターン定義の永続化と、展開エンジン（`{参照}`・`[ランダム選択]`・`{_}` を含む「技」の適用。SPEC.md §4.4 参照）。
 
 ### 3. 表示層
 
-- [js/grid.js](js/grid.js): 「全 Unicode」タブの仮想スクロールグリッド。セル描画、長押し/右クリックメニュー、ブロックヘッダー連動、現在位置へのジャンプを担当する。
-- [js/blocks.js](js/blocks.js): ブロックヘッダー。現在表示中のブロック名、ブロック検索、コードポイント入力によるジャンプを担当する。
-- [js/modal.js](js/modal.js): 文字詳細モーダル。名称、分類、UTF-8/UTF-16、前後移動、お気に入り操作を担当する。
-- [js/menu.js](js/menu.js): 共有コンテキストメニュー。
+- [js/grid.js](js/grid.js): 「符号表」タブの仮想スクロールグリッド（16 列、狭い画面は 8 列）。セル描画、リスト印、長押し/右クリックメニュー、ブロックヘッダー連動、現在位置へのジャンプを担当する。
+- [js/blocks.js](js/blocks.js): ブロックヘッダーと右の移動ドック（`BlockSidebar`）。現在表示中のブロック名、ブロック名・コードポイント・文字の検索、面/現在地ショートカットを担当する。
+- [js/modal.js](js/modal.js): 文字詳細モーダル。名称、分類、UTF-8/UTF-16、前後移動、マイリスト操作を担当する。
+- [js/menu.js](js/menu.js): 浮いた共有コンテキストメニュー。
 
 ### 4. 接続層
 
@@ -287,10 +290,11 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 今後の機能追加では、次の名前で考えると役割がぶれにくい。
 
 - `OutputArea`: 出力編集と履歴管理
-- `Grid`: 全 Unicode の可視化と選択
+- `Grid`: 符号表の可視化と選択
 - `BlockHeader`: ブロック選択とジャンプ
+- `BlockSidebar`: 移動ドックのブロック一覧
 - `DetailModal`: 文字の詳細表示と前後移動
-- `Favorites`: お気に入りの保存
+- `MyLists`: 文字マイリストの保存
 - `History`: 入力履歴の保存
 - `Data`: Unicode データ参照と共通ロジック
 - `App`: 画面同士の配線

@@ -126,6 +126,21 @@ function glyphFor(cp) {
   return isCombining(cp) ? '◌' + ch : ch;
 }
 
+// ---- bundled PUA fonts ----------------------------------------------------
+
+const PUA_FONTS = window.UNICODE_PUA_FONTS || [];
+
+function isBmpPua(cp) {
+  return cp >= 0xE000 && cp <= 0xF8FF;
+}
+
+// Id of the first bundled PUA font (in "拡張" stack order) that has a glyph
+// for cp, or null. Coverage comes from data/pua_fonts.js (the fonts' cmaps).
+function bundledPuaFontOf(cp) {
+  const font = PUA_FONTS.find((f) => f.ranges.some(([a, b]) => cp >= a && cp <= b));
+  return font ? font.id : null;
+}
+
 // ---- blocks --------------------------------------------------------------
 
 function blockOf(cp) {
@@ -360,11 +375,12 @@ function dominantEraForRange(s, e) {
 // mode: 'none' | 'category' | 'age'. Returns null for 'none' (= no color).
 function groupForMode(mode, cp) {
   if (mode === 'none') return null;
+  if (mode === 'ios') return window.App.PuaEnv.summaryOf(cp); // '' outside BMP PUA
   return mode === 'age' ? eraOf(cp) : groupOf(cp);
 }
 
 function blockGroupForMode(mode, block) {
-  if (mode === 'none') return null;
+  if (mode === 'none' || mode === 'ios') return null; // 'ios' is per codepoint only
   return mode === 'age' ? dominantEraForRange(block.s, block.e) : blockGroup(block);
 }
 
@@ -585,7 +601,7 @@ window.App.Data = {
   hex, inScope, categoryOf, isAssigned, isEmptyCell, isInsertable, isBlankGlyph,
   isCombining, glyphFor, controlAbbr, blockOf, getBlocks, sampleGlyphs, planeOf, planeInfo, rowToBaseCp, cpToRow,
   neighborInsertable, algorithmicName, nameSync, getName, descriptionSync, getDescription, categoryDesc,
-  utf8Bytes, utf16Units,
+  utf8Bytes, utf16Units, isBmpPua, bundledPuaFontOf,
   categoryGroup, groupOf, dominantGroupForRange, blockGroup, blockLabel,
   GROUP_LABELS, groupLabel,
   ageOf, eraOf, eraLabel, ERAS, dominantEraForRange, groupForMode, blockGroupForMode,

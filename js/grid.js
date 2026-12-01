@@ -3,40 +3,42 @@
 (function () {
 
 const D = window.App.Data;
-const { openMenu } = window.App.Menu;
 const { escapeHtml, bindLongPressMenu } = window.App.Util;
+
+// List mark for a cell: the first list's shape, plus the number of lists when
+// there are several.
+function markHtml(mylists, cp) {
+  const lists = mylists.listsWith(cp);
+  if (!lists.length) return '';
+  const count = lists.length > 1 ? `<em>${lists.length}</em>` : '';
+  return `<span class="mk" title="${escapeHtml(lists.map((l) => l.name).join('、'))}">${escapeHtml(lists[0].icon)}${count}</span>`;
+}
 
 const BUFFER = 6; // extra rows above/below viewport
 const SCROLL_KEY = 'unicode-app:scroll-cp:v1';
 const FLASH_MS = 1300;
 
 class Grid {
-  constructor(root, { onInsert, onDetail, onAddMenu, onReveal, mylists, colorMode, favHighlight, onTopCpChange }) {
+  constructor(root, { onInsert, onCharMenu, mylists, colorMode, favHighlight, onTopCpChange }) {
     this.root = root;
     this.onInsert = onInsert;
-    this.onDetail = onDetail;
-    this.onAddMenu = onAddMenu;
-    this.onReveal = onReveal;
+    this.onCharMenu = onCharMenu;
     this.fav = mylists;
     this.colorMode = colorMode;
     this.favHighlight = favHighlight;
     this.onTopCpChange = onTopCpChange;
     this.rowH = D.ROW_H;
-    this.cols = D.COLS;
-    this.mobile = window.matchMedia('(max-width: 768px)').matches;
 
     root.innerHTML = `
-      <div class="col-header" role="row"></div>
       <div class="grid-scroll" tabindex="0">
-        <div class="grid-sizer" style="height:${D.totalRows * D.ROW_H}px"></div>
+        <div class="grid-sizer"></div>
         <div class="grid-rows"></div>
       </div>`;
 
-    this.colHeaderEl = root.querySelector('.col-header');
     this.scroll = root.querySelector('.grid-scroll');
     this.rowsEl = root.querySelector('.grid-rows');
     this.sizerEl = root.querySelector('.grid-sizer');
-    this.buildColHeader();
+    this.setSizerHeight();
     this.lastStart = -1;
     this.lastTopCp = -1;
 
@@ -73,59 +75,41 @@ class Grid {
     return Math.ceil(this.scroll.clientHeight / this.rowH);
   }
 
-  // (Re)builds the column-index header row. Desktop keeps the row-address
-  // gutter + one hex-digit column per cell (0-F, grid-aligned to the data
-  // columns below). Mobile drops it entirely -- there's no row-address
-  // gutter to label there either, and each cell already shows its own full
-  // "U+XXXX" text, so a column-position legend has nothing left to add.
-  buildColHeader() {
-    if (this.mobile) {
-      this.colHeaderEl.innerHTML = '';
-      this.headerGutterEl = null;
-    } else {
-      this.colHeaderEl.innerHTML =
-        `<div class="gutter">U+0x</div>` +
-        Array.from({ length: D.COLS }, (_, i) => `<div class="colh">${i.toString(16).toUpperCase()}</div>`).join('');
-      this.headerGutterEl = this.colHeaderEl.querySelector('.gutter');
-    }
+  // The block header and (on narrow screens) the tab dock float over the
+  // table, so the scroll area is padded by their heights (CSS variables).
+  // The padding sits outside the row model: scrollTop = row * rowH still puts
+  // that row directly below the header.
+  setSizerHeight() {
+    this.sizerEl.style.height =
+      `calc(${D.totalRows * this.rowH}px + var(--grid-pad-top) + var(--grid-pad-bottom))`;
   }
 
   refreshLayout(forceRender = false) {
     const currentWidth = this.scroll.clientWidth;
     if (currentWidth <= 0) return;
 
-    // Mobile shows 8 codepoints per row instead of 16, and drops the
-    // row-address gutter entirely (each cell shows its own full "U+XXXX", so
-    // it's redundant there -- see buildRow()/buildColHeader()). Switching
-    // rebuilds the whole row model (D.setCols), so preserve/restore the
-    // current top codepoint across the change instead of just re-rendering
-    // at the same pixel scrollTop.
-    const isMobile = window.matchMedia('(max-width: 768px)').matches;
-    const nextCols = isMobile ? 8 : 16;
-    if (nextCols !== this.cols || isMobile !== this.mobile) {
+    // 16 columns; narrow screens show 8 codepoints per row. Switching rebuilds
+    // the whole row model (D.setCols), so keep the current top codepoint
+    // across the change instead of the same pixel scrollTop.
+    const nextCols = window.matchMedia('(max-width: 768px)').matches ? 8 : 16;
+    if (nextCols !== D.COLS) {
       const topCp = this.lastTopCp >= 0 ? this.lastTopCp : null;
-      this.cols = nextCols;
-      this.mobile = isMobile;
       D.setCols(nextCols);
-      this.buildColHeader();
-      this.sizerEl.style.height = `${D.totalRows * this.rowH}px`;
+      this.setSizerHeight();
       if (topCp != null) this.scrollToCp(topCp, false);
     }
 
-    // Desktop centers the colored columns (gutter : cells : spacer = 1 :
-    // COLS : 1), subtracting the row-address gutter's width twice: once for
-    // the left label column, once for the matching blank spacer on the
-    // right (see .col-header / .grid-row grid-template-columns). Mobile has
-    // no gutter column at all (dropped above), so the cells simply fill the
-    // full width.
-    const gutterWidth = this.mobile ? 0 : this.headerGutterEl.getBoundingClientRect().width;
-    const usable = currentWidth - gutterWidth * 2;
-    const nextRowH = Math.max(1, usable / D.COLS);
+    // keeps the floating header clear of the scrollbar
+    this.root.parentElement.style.setProperty(
+      '--scrollbar-w', `${this.scroll.offsetWidth - this.scroll.clientWidth}px`);
+
+    // cells fill the full width, edge to edge, and stay square
+    const nextRowH = Math.max(1, currentWidth / D.COLS);
     const prevRowH = this.rowH;
     if (nextRowH !== prevRowH) {
       this.rowH = nextRowH;
       this.root.style.setProperty('--cell-size', `${nextRowH}px`);
-      this.sizerEl.style.height = `${D.totalRows * nextRowH}px`;
+      this.setSizerHeight();
     }
     this.render(forceRender || nextRowH !== prevRowH);
   }
@@ -165,16 +149,6 @@ class Grid {
     const base = D.rowToBaseCp(row);
     const el = document.createElement('div');
     el.className = 'grid-row';
-    // Mobile has no row-address gutter at all (each cell shows its own full
-    // "U+XXXX", making it redundant -- see buildColHeader()). Desktop keeps
-    // it, but the "U+XXx" + trailing-hex-digit combo only lines up when a
-    // row spans exactly one hex digit (16 cols); it's only ever 16 there
-    // (mobile is the only other case, and that has no gutter to build).
-    if (!this.mobile) {
-      const gutterLabel = `U+${(base >> 4).toString(16).toUpperCase()}<span class="x">x</span>`;
-      el.innerHTML = `<div class="gutter">${gutterLabel}</div>`;
-    }
-
     for (let col = 0; col < D.COLS; col++) {
       const cp = base + col;
       el.appendChild(this.buildCell(cp));
@@ -198,16 +172,17 @@ class Grid {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'cell';
-    if (this.favHighlight.get() && this.fav.has(cp)) b.classList.add('fav');
     const controlAbbr = D.controlAbbr(cp);
     if (controlAbbr) b.classList.add('control');
     else if (D.isBlankGlyph(cp)) b.classList.add('blank');
     b.dataset.cp = cp;
     b.dataset.group = D.groupForMode(mode, cp) || '';
     const glyph = controlAbbr || escapeHtml(D.glyphFor(cp));
+    b.setAttribute('aria-label', `U+${D.hex(cp)}`);
     b.innerHTML =
       `<span class="glyph">${glyph}</span>` +
-      `<span class="cp">U+${D.hex(cp)}</span>`;
+      `<span class="cp">${D.hex(cp)}</span>` +
+      markHtml(this.fav, cp);
     return b;
   }
 
@@ -216,50 +191,16 @@ class Grid {
     return btn ? Number(btn.dataset.cp) : null;
   }
 
-  menuItems(cp, x, y) {
-    const label = this.fav.activeLabel || 'マイリスト';
-    // No "符号表" entry here -- this menu is the 符号表 grid's own
-    // right-click menu, so jumping to itself would be redundant.
-    return [
-      { label: '詳細を表示', onClick: () => this.onDetail(cp) },
-      { label: 'マイリストへ追加…', onClick: () => this.onAddMenu && this.onAddMenu(cp, x, y) },
-      {
-        label: this.fav.has(cp) ? `${label}から外す` : `${label}に追加`,
-        onClick: () => this.fav.toggle(cp),
-      },
-    ];
-  }
-
   bindPointer() {
-    // Explicit tap-feedback instead of relying on CSS :active (see the
-    // .cell.pressed comment in styles.css): the grid rebuilds its cells on
-    // every scroll frame, and touch browsers track :active by screen
-    // position rather than element identity, so a scroll can leave a
-    // *different* cell than the one actually tapped looking highlighted.
-    // Always clearing this explicitly (up/cancel/move/leave/scroll) avoids
-    // that; move/up/cancel go through bindLongPressMenu's press hooks, and
-    // pointerleave/scroll (which only affect the feedback, not the menu
-    // timer) are bound separately below.
-    let pressedEl = null;
-    const clearPressed = () => {
-      if (pressedEl) { pressedEl.classList.remove('pressed'); pressedEl = null; }
-    };
-
+    // No pressed highlight on touch: touch browsers track :active by screen
+    // position while the virtualized rows are rebuilt during scrolling, which
+    // would leave the wrong cell highlighted (mouse feedback is in CSS).
     bindLongPressMenu(this.rowsEl, {
       resolve: (t) => this.cellCp(t),
       onTap: (cp) => this.onInsert(cp),
-      onMenu: (cp, x, y) => openMenu(x, y, this.menuItems(cp, x, y)),
+      onMenu: (cp, x, y) => this.onCharMenu(cp, x, y, this.rowsEl.querySelector(`.cell[data-cp="${cp}"]`)),
       suppressOnCancel: true,
-      onPressStart: (e) => {
-        clearPressed();
-        pressedEl = e.target.closest('.cell[data-cp]');
-        if (pressedEl) pressedEl.classList.add('pressed');
-      },
-      onPressEnd: clearPressed,
     });
-
-    this.rowsEl.addEventListener('pointerleave', clearPressed);
-    this.scroll.addEventListener('scroll', clearPressed, { passive: true });
   }
 
   scrollToCp(cp, flash) {
@@ -281,6 +222,6 @@ class Grid {
   }
 }
 
-window.App.Grid = { Grid };
+window.App.Grid = { Grid, markHtml };
 
 })();

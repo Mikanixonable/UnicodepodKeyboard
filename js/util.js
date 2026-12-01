@@ -115,8 +115,87 @@ function bindLongPressMenu(root, opts) {
   });
 }
 
+// Icon from the SVG sprite in index.html.
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+// Two-step delete, used by every destructive control in place of confirm
+// dialogs: the first press turns the button red, a second press while it is
+// red runs `run`. Disarms by itself after ARM_MS. With `label`, the armed
+// button also shows that text.
+const ARM_MS = 2000;
+function armPress(btn, run, label = '') {
+  if (btn.classList.contains('armed')) {
+    disarm(btn);
+    run();
+    return;
+  }
+  btn.armedHtml = btn.innerHTML;
+  btn.classList.add('armed');
+  btn.innerHTML = icon('trash') + (label ? `<span>${label}</span>` : '');
+  btn.armTimer = setTimeout(() => disarm(btn), ARM_MS);
+}
+
+function disarm(btn) {
+  if (!btn.classList.contains('armed')) return;
+  clearTimeout(btn.armTimer);
+  btn.classList.remove('armed');
+  btn.innerHTML = btn.armedHtml;
+}
+
+// Press once to run; keep holding to repeat (delete, caret keys, undo/redo).
+const REPEAT_DELAY_MS = 420;
+const REPEAT_INTERVAL_MS = 90;
+function bindRepeat(btn, fn) {
+  let delay = null, interval = null, repeated = false;
+  const stop = () => { clearTimeout(delay); clearInterval(interval); };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    stop();
+    repeated = false;
+    delay = setTimeout(() => {
+      repeated = true;
+      interval = setInterval(() => { if (btn.disabled) stop(); else fn(); }, REPEAT_INTERVAL_MS);
+    }, REPEAT_DELAY_MS);
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(type, stop);
+  window.addEventListener('blur', stop);
+  btn.addEventListener('click', (e) => {
+    // keyboard activation (detail 0) always runs once
+    if (repeated && e.detail !== 0) { repeated = false; return; }
+    fn();
+  });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Segmented controls: slides a "lens" under whichever button has .active.
+// Watches the class changes, so callers only toggle .active.
+function bindSlidingLens(root) {
+  const lens = document.createElement('i');
+  lens.className = 'seg-lens';
+  lens.setAttribute('aria-hidden', 'true');
+  root.prepend(lens);
+  const place = () => {
+    const active = root.querySelector(':scope > .active');
+    if (!active || !active.offsetWidth) return;
+    lens.style.width = `${active.offsetWidth}px`;
+    lens.style.transform = `translateX(${active.offsetLeft}px)`;
+    for (const b of root.querySelectorAll(':scope > button'))
+      b.setAttribute('aria-selected', String(b === active));
+  };
+  new MutationObserver(place).observe(root, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) {
+    const resize = new ResizeObserver(place);
+    resize.observe(root);
+    for (const b of root.querySelectorAll(':scope > button')) resize.observe(b);
+  }
+  place();
+}
+
 window.App = window.App || {};
 window.App.Util = {
+  icon, armPress, bindRepeat, bindSlidingLens,
   escapeHtml,
   storage: { get: storageGet, set: storageSet, getJson: storageGetJson, setJson: storageSetJson },
   bindLongPressMenu,

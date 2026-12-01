@@ -1,9 +1,9 @@
-// Sticky block-name header with a searchable dropdown that jumps the grid.
+// Current-position header over the table, and the move & search sidebar.
 
 (function () {
 
 const D = window.App.Data;
-const { escapeHtml, bindLongPressMenu } = window.App.Util;
+const { escapeHtml, bindLongPressMenu, icon } = window.App.Util;
 
 function planeLabel(p) {
   const { ja, en } = D.planeInfo(p);
@@ -16,6 +16,7 @@ function legendHtmlFor(mode) {
   if (mode === 'none') {
     return '<span class="legend-item legend-none">色分けなし（No coloring）</span>';
   }
+  if (mode === 'ios') return window.App.PuaEnv.legendHtml();
   if (mode === 'age') {
     // Version name + year range are already combined into one string (e.g.
     // "v1.x(1991-1993)") -- a single label, not a ja/en pair, so it fits on
@@ -50,6 +51,7 @@ class Legend {
         <button type="button" class="colormode-opt" data-colormode="none">なし</button>
         <button type="button" class="colormode-opt" data-colormode="category">種類</button>
         <button type="button" class="colormode-opt" data-colormode="age">追加時期</button>
+        <button type="button" class="colormode-opt" data-colormode="ios" title="私用領域が iOS の Discord / X で表示されるか">iOS表示</button>
       </div>
       <div class="legend-items">${legendHtmlFor(mode)}</div>`;
     for (const btn of this.root.querySelectorAll('.colormode-opt')) {
@@ -182,17 +184,16 @@ function animateReorder(listEl, rebuild) {
 function openBlockFavMenu(b, x, y, blockFavorites) {
   const isFav = blockFavorites.has(b.s);
   window.App.Menu.openMenu(x, y, [{
-    label: isFav ? '★ お気に入りブロックから削除' : '★ お気に入りブロックに追加',
+    label: isFav ? 'お気に入りブロックから外す' : 'お気に入りブロックに追加',
+    icon: 'star',
     onClick: () => blockFavorites.toggle(b.s),
   }]);
 }
 
-// Renders "第N面" shortcut buttons and wires them to scroll their list to
-// that plane's header. Shared by the modal (which also clears its search
-// box first) and the sidebar's "全て" tab. `extraButtons` (an array of
-// {label, title, onClick}) render before the plane buttons in the same row
-// -- used by the sidebar for its 現在の位置/絵文字 shortcuts.
-function wirePlaneJump(container, planeHeaders, { beforeJump, extraButtons = [] } = {}) {
+// Renders "第N面" shortcut buttons and wires them to scroll the list to that
+// plane's header. `extraButtons` (an array of {label, title, onClick}) render
+// before the plane buttons in the same row.
+function wirePlaneJump(container, planeHeaders, { scrollTo, extraButtons = [] } = {}) {
   const extraHtml = extraButtons
     .map((b, i) => `<button type="button" class="plane-jump-btn" data-extra="${i}" title="${escapeHtml(b.title || b.label)}">${b.label}</button>`)
     .join('');
@@ -202,26 +203,21 @@ function wirePlaneJump(container, planeHeaders, { beforeJump, extraButtons = [] 
   container.innerHTML = extraHtml + planeHtml;
   for (const btn of container.querySelectorAll('[data-extra]')) {
     const i = Number(btn.dataset.extra);
-    btn.addEventListener('click', () => {
-      if (beforeJump) beforeJump();
-      extraButtons[i].onClick();
-    });
+    btn.addEventListener('click', () => extraButtons[i].onClick());
   }
   for (const btn of container.querySelectorAll('[data-plane]')) {
     btn.addEventListener('click', () => {
       const plane = Number(btn.dataset.plane);
       const target = planeHeaders.find((h) => h.plane === plane);
-      if (!target) return;
-      if (beforeJump) beforeJump();
-      target.el.scrollIntoView({ block: 'start' });
+      if (target) scrollTo(target.el);
     });
   }
 }
 
-// Persistent scrollable block list shown in the right menu zone: same look
-// as the modal's list (colors, samples), clicking jumps the main grid
-// without opening/closing anything. Has two tabs -- 全て (every block) and
-// お気に入り (just the ones favorited via right-click, here or in the modal).
+// "移動と検索" sidebar: the one place to get somewhere in the table. A single
+// field takes a block name, a code point ("2192", "U+2192") or a character;
+// below it are the block list (全て / お気に入り), plane shortcuts and, for the
+// category / age color modes, a legend that filters the list.
 class BlockSidebar {
   constructor(root, { onJump, colorMode, blockFavorites }) {
     this.root = root;
@@ -230,64 +226,202 @@ class BlockSidebar {
     this.blockFavorites = blockFavorites;
     this.tab = 'all';
     this.currentCp = null;
+    this.currentStart = null;
+    this.activeFilter = null;
     root.innerHTML = `
-      <div class="block-sidebar-tabs" role="tablist">
+      <form class="block-search-form" role="search" autocomplete="off">
+        ${icon('search')}
+        <input type="text" class="block-search" placeholder="ブロック名・番号・文字" aria-label="ブロック名・番号・文字で移動" spellcheck="false">
+        <button type="button" class="block-search-clear icon-btn sm" aria-label="検索内容を削除" hidden>${icon('x')}</button>
+      </form>
+      <div class="block-sidebar-tabs seg" role="tablist">
         <button type="button" class="block-sidebar-tab active" data-tab="all" role="tab">全て</button>
-        <button type="button" class="block-sidebar-tab" data-tab="fav" role="tab">★ お気に入り</button>
+        <button type="button" class="block-sidebar-tab" data-tab="fav" role="tab">お気に入り</button>
       </div>
-      <div class="plane-jump" data-panel="all"></div>
-      <ul class="block-list" data-panel="all" role="listbox"></ul>
-      <ul class="block-list" data-panel="fav" role="listbox" hidden></ul>`;
+      <div class="block-scroll">
+        <button type="button" class="jump-row" hidden></button>
+        <div class="plane-jump" data-panel="all"></div>
+        <div class="filter-chips" aria-label="分類で絞り込み"></div>
+        <ul class="block-list" data-panel="all" role="listbox"></ul>
+        <ul class="block-list" data-panel="fav" role="listbox" hidden></ul>
+        <p class="block-sidebar-empty" data-empty hidden>該当するブロックがありません。</p>
+      </div>`;
+    this.form = root.querySelector('.block-search-form');
+    this.search = root.querySelector('.block-search');
+    this.searchClear = root.querySelector('.block-search-clear');
+    this.scrollEl = root.querySelector('.block-scroll');
+    this.jumpRow = root.querySelector('.jump-row');
     this.planeJumpEl = root.querySelector('.plane-jump');
+    this.chipsEl = root.querySelector('.filter-chips');
     this.allListEl = root.querySelector('ul[data-panel="all"]');
     this.favListEl = root.querySelector('ul[data-panel="fav"]');
+    this.emptyEl = root.querySelector('[data-empty]');
 
     this.buildAll();
     this.buildFav();
+    this.renderChips();
 
     for (const t of root.querySelectorAll('.block-sidebar-tab')) {
       t.addEventListener('click', () => this.setTab(t.dataset.tab));
     }
-    this.colorMode.subscribe(() => { this.buildAll(); this.buildFav(); });
+    this.search.addEventListener('input', () => this.filter());
+    this.searchClear.addEventListener('click', () => this.clearSearch());
+    // Enter goes to the typed code point, or else to the first matching block.
+    this.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!this.jumpRow.hidden && !this.jumpRow.disabled) { this.jumpRow.click(); return; }
+      const list = this.tab === 'all' ? this.allListEl : this.favListEl;
+      const first = this.search.value.trim() && list.querySelector('.block-item:not([hidden])');
+      if (first) this.go(Number(first.dataset.cp));
+      else this.search.blur();
+    });
+    this.jumpRow.addEventListener('click', () => this.go(Number(this.jumpRow.dataset.cp)));
+    this.chipsEl.addEventListener('click', (e) => {
+      const item = e.target.closest('.legend-item');
+      const swatch = item && item.querySelector('.swatch[data-group]');
+      if (!swatch) return;
+      const g = swatch.dataset.group;
+      this.activeFilter = this.activeFilter === g ? null : g;
+      this.filter();
+    });
+    this.colorMode.subscribe(() => {
+      // group keys differ between color modes, so drop the filter
+      this.activeFilter = null;
+      this.buildAll();
+      this.buildFav();
+      this.renderChips();
+    });
     this.blockFavorites.subscribe(() => { this.buildAll(); this.buildFav(); });
   }
 
   mode() { return this.colorMode.get(); }
 
+  go(cp) {
+    this.search.blur();
+    this.clearSearch();
+    this.onJump(cp);
+  }
+
+  clearSearch() {
+    this.search.value = '';
+    this.filter();
+  }
+
+  focusSearch() { this.search.focus({ preventScroll: true }); }
+
+  // "2192" / "U+2192" / "0x2192", or any single non-ASCII character.
+  parseTarget(query) {
+    const hexMatch = query.match(/^(?:U\+|0X)?([0-9A-F]{1,6})$/i);
+    if (hexMatch) return parseInt(hexMatch[1], 16);
+    const chars = [...query];
+    return chars.length === 1 && chars[0].codePointAt(0) > 127 ? chars[0].codePointAt(0) : null;
+  }
+
+  filter() {
+    const query = this.search.value.trim();
+    const needle = query.toLowerCase();
+    this.searchClear.hidden = !query;
+
+    const cp = this.parseTarget(query);
+    this.jumpRow.hidden = cp == null;
+    if (cp != null) {
+      const ok = D.inScope(cp);
+      this.jumpRow.disabled = !ok;
+      this.jumpRow.dataset.cp = cp;
+      this.jumpRow.innerHTML = ok
+        ? `${icon('locate')}<span>U+${D.hex(cp)} へ移動</span><b>${escapeHtml(D.glyphFor(cp))}</b>`
+        : '<span>収録範囲外のコードポイントです</span>';
+    }
+
+    for (const list of [this.allListEl, this.favListEl]) {
+      let header = null;
+      let headerVisible = false;
+      for (const el of list.children) {
+        if (el.classList.contains('plane-header')) {
+          if (header) header.hidden = !headerVisible;
+          header = el;
+          headerVisible = false;
+          continue;
+        }
+        if (!el.classList.contains('block-item')) continue;
+        const visible = (!needle || el.textContent.toLowerCase().includes(needle)) &&
+          (!this.activeFilter || el.dataset.group === this.activeFilter);
+        el.hidden = !visible;
+        if (visible) headerVisible = true;
+      }
+      if (header) header.hidden = !headerVisible;
+    }
+    this.planeJumpEl.hidden = this.tab !== 'all' || !!needle || !!this.activeFilter;
+    const current = this.tab === 'all' ? this.allListEl : this.favListEl;
+    const items = current.querySelectorAll('.block-item');
+    this.emptyEl.hidden = cp != null || !items.length || [...items].some((el) => !el.hidden);
+
+    for (const item of this.chipsEl.querySelectorAll('.legend-item')) {
+      const sw = item.querySelector('.swatch[data-group]');
+      item.classList.toggle('legend-active', !!sw && sw.dataset.group === this.activeFilter);
+    }
+  }
+
+  // Only the category / age legends have a per-block value to filter by.
+  renderChips() {
+    const mode = this.mode();
+    const filterable = mode === 'category' || mode === 'age';
+    this.chipsEl.hidden = !filterable;
+    this.chipsEl.innerHTML = filterable ? legendHtmlFor(mode) : '';
+    this.filter();
+  }
+
   setTab(tab) {
     this.tab = tab;
     for (const t of this.root.querySelectorAll('.block-sidebar-tab'))
       t.classList.toggle('active', t.dataset.tab === tab);
-    this.planeJumpEl.hidden = tab !== 'all';
     this.allListEl.hidden = tab !== 'all';
     this.favListEl.hidden = tab !== 'fav';
+    this.filter();
   }
 
   buildAll() {
     this.allListEl.replaceChildren();
-    const { items, planeHeaders } = buildBlockList(this.allListEl, this.mode(), (b) => this.onJump(b.s), {
+    const { planeHeaders } = buildBlockList(this.allListEl, this.mode(), (b) => this.go(b.s), {
       blockFavorites: this.blockFavorites,
       onContextMenu: (b, x, y) => openBlockFavMenu(b, x, y, this.blockFavorites),
     });
-    this.allItems = items;
     wirePlaneJump(this.planeJumpEl, planeHeaders, {
+      scrollTo: (el) => this.scrollToElement(el),
       extraButtons: [
         { label: '現在地', title: '現在表示中のブロックへ', onClick: () => this.scrollToCurrentBlock() },
-        { label: '😀 絵文字', title: '絵文字ブロックへ', onClick: () => this.scrollToEmojiBlock() },
+        { label: '絵文字', title: '絵文字ブロックへ', onClick: () => this.scrollToEmojiBlock() },
       ],
     });
+    this.markCurrent();
+    this.filter();
   }
 
-  // Called from the main grid's onTopCpChange (see app.js), same as
-  // BlockHeader.setTopCp -- tracks which block is currently scrolled into
-  // view in the 符号表 grid, for the 現在地 shortcut button below.
+  // Called from the main grid's onTopCpChange (see app.js): tracks which
+  // block is scrolled into view in the 符号表 grid.
   setTopCp(cp) {
     this.currentCp = cp;
+    const b = D.blockOf(cp);
+    const start = b ? b.s : null;
+    if (start === this.currentStart) return;
+    this.currentStart = start;
+    this.markCurrent();
+  }
+
+  markCurrent() {
+    for (const li of this.root.querySelectorAll('.block-item'))
+      li.classList.toggle('active', Number(li.dataset.cp) === this.currentStart);
+  }
+
+  // Scrolls only the sidebar's own list (scrollIntoView would also move
+  // ancestors).
+  scrollToElement(el) {
+    this.scrollEl.scrollTop += el.getBoundingClientRect().top - this.scrollEl.getBoundingClientRect().top;
   }
 
   scrollToBlockStart(startCp) {
     const li = this.allListEl.querySelector(`.block-item[data-cp="${startCp}"]`);
-    if (li) li.scrollIntoView({ block: 'start' });
+    if (li) this.scrollToElement(li);
   }
 
   scrollToCurrentBlock() {
@@ -302,8 +436,7 @@ class BlockSidebar {
   }
 
   // Favorites keep the user's own drag-to-reorder order (not codepoint
-  // order), so no plane headers (a plane-change header would be meaningless
-  // once entries are reshuffled) and drag-and-drop is enabled here only.
+  // order), so no plane headers and drag-and-drop is enabled here only.
   buildFav() {
     animateReorder(this.favListEl, () => {
       this.favListEl.replaceChildren();
@@ -313,11 +446,11 @@ class BlockSidebar {
         const empty = document.createElement('li');
         empty.className = 'block-sidebar-empty';
         empty.role = 'presentation';
-        empty.textContent = 'ブロックを右クリックして「お気に入りブロックに追加」してください。';
+        empty.textContent = 'ブロックを長押し（または右クリック）してお気に入りに追加してください。';
         this.favListEl.appendChild(empty);
         return;
       }
-      buildBlockList(this.favListEl, this.mode(), (b) => this.onJump(b.s), {
+      buildBlockList(this.favListEl, this.mode(), (b) => this.go(b.s), {
         blocks: favBlocks,
         blockFavorites: this.blockFavorites,
         noPlaneHeaders: true,
@@ -326,251 +459,54 @@ class BlockSidebar {
         onContextMenu: (b, x, y) => openBlockFavMenu(b, x, y, this.blockFavorites),
       });
     });
+    this.markCurrent();
+    this.filter();
   }
 }
 
+// Current position over the table: one joined capsule. Both halves open the
+// move sidebar; the code point half also focuses its search field.
 class BlockHeader {
-  constructor(root, { onJump, colorMode, jumpRoot, blockFavorites }) {
-    this.root = root;
-    this.onJump = onJump;
+  constructor(root, { colorMode, onOpen }) {
     this.colorMode = colorMode;
-    this.blockFavorites = blockFavorites;
-    this.open = false;
     this.current = null;
     this.currentBlock = null;
-    this.activeFilter = null;
-
     root.innerHTML = `
-      <div class="block-bar">
-        <button type="button" class="block-btn" aria-haspopup="listbox" aria-expanded="false">
+      <div class="here">
+        <button type="button" class="here-name" title="ブロック一覧を開く">
           <span class="swatch"></span>
-          <span class="block-name">
-            <span class="name-ja">—</span>
-            <span class="name-en"></span>
-          </span>
-          <span class="caret">▾</span>
+          <span class="name-ja">—</span>
+          <span class="name-en"></span>
         </button>
-      </div>
-      <div class="block-pop" hidden>
-        <div class="block-pop-backdrop"></div>
-        <div class="block-pop-box" role="dialog" aria-modal="true" aria-label="領域選択">
-          <div class="block-pop-header">
-            <div class="plane-jump"></div>
-            <button type="button" class="block-pop-close" aria-label="閉じる">✕</button>
-          </div>
-          <div class="block-search-wrap">
-            <input type="text" class="block-search" placeholder="ブロックを検索…" aria-label="ブロック検索">
-            <button type="button" class="block-search-clear" aria-label="検索内容を削除" hidden>×</button>
-          </div>
-          <div class="block-legend"></div>
-          <ul class="block-list" role="listbox"></ul>
-        </div>
+        <button type="button" class="here-jump" title="番号・名前・文字で移動">U+0000</button>
       </div>`;
-
-    // rendered into a separate container (e.g. the right menu zone) if given,
-    // otherwise appended alongside the block-btn
-    const jumpHtml = `
-      <form class="jump" autocomplete="off">
-        <span class="jump-prefix">U+</span>
-        <input type="text" class="jump-input" placeholder="コードポイントで移動"
-               inputmode="text" aria-label="コードポイントで移動（16進）" maxlength="6">
-        <button type="submit" class="jump-go" aria-label="移動">→</button>
-      </form>`;
-    const jScope = jumpRoot || root;
-    if (jumpRoot) jScope.innerHTML = jumpHtml;
-    else jScope.insertAdjacentHTML('beforeend', jumpHtml);
-
-    this.btn = root.querySelector('.block-btn');
-    this.swatchEl = root.querySelector('.block-btn > .swatch');
-    this.nameJaEl = root.querySelector('.block-btn .name-ja');
-    this.nameEnEl = root.querySelector('.block-btn .name-en');
-    this.pop = root.querySelector('.block-pop');
-    this.planeJumpEl = root.querySelector('.plane-jump');
-    this.legendEl = root.querySelector('.block-legend');
-    this.search = root.querySelector('.block-search');
-    this.searchClear = root.querySelector('.block-search-clear');
-    this.listEl = root.querySelector('.block-list');
-    this.jumpForm = jScope.querySelector('.jump');
-    this.jumpInput = jScope.querySelector('.jump-input');
-
-    this.buildList();
-    this.buildPlaneJump();
-    new Legend(this.legendEl, colorMode);
-    // Central block picker only: clicking a legend item filters the list
-    // down to that group (click again to clear). The whole item is the hit
-    // area, not just the swatch dot. Delegated on the stable .block-legend
-    // container since Legend.render() replaces its innerHTML on every
-    // color-mode change.
-    this.legendEl.addEventListener('click', (e) => {
-      const item = e.target.closest('.legend-item');
-      const swatch = item && item.querySelector('.swatch[data-group]');
-      if (!swatch) return;
-      const g = swatch.dataset.group;
-      this.activeFilter = this.activeFilter === g ? null : g;
-      this.updateLegendActive();
-      this.filter(this.search.value);
-    });
-
-    this.btn.addEventListener('click', () => this.toggle());
-    root.querySelector('.block-pop-close').addEventListener('click', () => this.close());
-    root.querySelector('.block-pop-backdrop').addEventListener('click', () => this.close());
-    this.search.addEventListener('input', () => {
-      this.filter(this.search.value);
-      this.searchClear.hidden = !this.search.value;
-    });
-    // Mobile: the virtual keyboard's "Enter"/"Go" key otherwise does nothing
-    // here (it's not inside a <form> that would submit) -- blur so it
-    // actually dismisses the keyboard, matching what users expect Enter to do.
-    this.search.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); this.search.blur(); }
-    });
-    this.searchClear.addEventListener('click', () => {
-      this.search.value = '';
-      this.filter('');
-      this.searchClear.hidden = true;
-      // No this.search.focus() here -- that would pop the virtual keyboard
-      // right back up, same reasoning as maybeFocus() in output.js. The
-      // user tapped a button, not the field itself.
-    });
-    this.jumpForm.addEventListener('submit', (e) => { e.preventDefault(); this.jump(); });
-    this.jumpInput.addEventListener('input', () => this.jumpInput.classList.remove('invalid'));
-    document.addEventListener('keydown', (e) => {
-      if (this.open && e.key === 'Escape') { this.close(); this.btn.focus(); }
-    });
-    this.colorMode.subscribe(() => {
-      this.applyColorMode();
-      // Group keys differ between color modes (categories vs. eras), so a
-      // filter picked under one mode wouldn't mean anything under another.
-      this.activeFilter = null;
-      this.updateLegendActive();
-      this.filter(this.search.value);
-    });
-    this.blockFavorites.subscribe(() => this.applyFavorites());
+    this.swatchEl = root.querySelector('.swatch');
+    this.nameJaEl = root.querySelector('.name-ja');
+    this.nameEnEl = root.querySelector('.name-en');
+    this.jumpEl = root.querySelector('.here-jump');
+    root.querySelector('.here-name').addEventListener('click', () => onOpen(false));
+    this.jumpEl.addEventListener('click', () => onOpen(true));
+    this.colorMode.subscribe(() => this.applyColor());
   }
 
-  mode() { return this.colorMode.get(); }
-
-  // Highlights whichever legend item corresponds to the active group
-  // filter (if any) so the user can see what's currently applied.
-  updateLegendActive() {
-    for (const item of this.legendEl.querySelectorAll('.legend-item')) {
-      const sw = item.querySelector('.swatch[data-group]');
-      item.classList.toggle('legend-active', !!sw && sw.dataset.group === this.activeFilter);
-    }
-  }
-
-  applyFavorites() {
-    for (const li of this.items)
-      li.classList.toggle('is-fav', this.blockFavorites.has(Number(li.dataset.cp)));
-  }
-
-  // Re-colors everything already in the DOM (list swatches + the current
-  // block indicator) after the color mode changes, without rebuilding. The
-  // legend itself (including its embedded toggle) re-renders on its own via
-  // the Legend instance created in the constructor.
-  applyColorMode() {
-    const mode = this.mode();
-    for (const li of this.items) {
-      const b = D.blockOf(Number(li.dataset.cp));
-      const g = b ? (D.blockGroupForMode(mode, b) || '') : '';
-      li.dataset.group = g;
-      const sw = li.querySelector('.swatch');
-      if (sw) sw.dataset.group = g;
-    }
-    this.swatchEl.dataset.group = this.currentBlock ? (D.blockGroupForMode(mode, this.currentBlock) || '') : '';
-  }
-
-  buildList() {
-    const { items, planeHeaders } = buildBlockList(this.listEl, this.mode(), (b) => {
-      this.onJump(b.s);
-      this.close();
-    }, {
-      blockFavorites: this.blockFavorites,
-      onContextMenu: (b, x, y) => openBlockFavMenu(b, x, y, this.blockFavorites),
-    });
-    this.items = items;
-    this.planeHeaders = planeHeaders;
-  }
-
-  buildPlaneJump() {
-    wirePlaneJump(this.planeJumpEl, this.planeHeaders, {
-      beforeJump: () => { this.search.value = ''; this.filter(''); this.searchClear.hidden = true; },
-    });
-  }
-
-  filter(q) {
-    const s = q.trim().toLowerCase();
-    let header = null, headerVisible = false;
-    for (const el of this.listEl.children) {
-      if (el.classList.contains('plane-header')) {
-        if (header) header.hidden = !headerVisible;
-        header = el;
-        headerVisible = false;
-        continue;
-      }
-      const matchesText = !s || el.textContent.toLowerCase().includes(s);
-      const matchesGroup = !this.activeFilter || el.dataset.group === this.activeFilter;
-      const visible = matchesText && matchesGroup;
-      el.hidden = !visible;
-      if (visible) headerVisible = true;
-    }
-    if (header) header.hidden = !headerVisible;
-  }
-
-  // Parse "1F600", "U+1F600", "u+41", "0x41" -> codepoint number (hex), or null.
-  parseCp(str) {
-    const s = str.trim().toUpperCase().replace(/^U\+/, '').replace(/^0X/, '');
-    if (!/^[0-9A-F]{1,6}$/.test(s)) return null;
-    return parseInt(s, 16);
-  }
-
-  jump() {
-    const cp = this.parseCp(this.jumpInput.value);
-    if (cp == null || !D.inScope(cp)) {
-      this.jumpInput.classList.add('invalid');
-      return;
-    }
-    this.onJump(cp, true);
-    this.jumpInput.blur();
+  applyColor() {
+    const b = this.currentBlock;
+    const group = b ? (D.blockGroupForMode(this.colorMode.get(), b) || '') : '';
+    this.swatchEl.dataset.group = group;
+    this.swatchEl.hidden = !group;
   }
 
   setTopCp(cp) {
+    this.jumpEl.textContent = `U+${D.hex(cp)}`;
     const b = D.blockOf(cp);
     const name = b ? b.n : 'No Block';
     this.currentBlock = b;
-    this.swatchEl.dataset.group = b ? (D.blockGroupForMode(this.mode(), b) || '') : '';
+    this.applyColor();
     if (name === this.current) return;
     this.current = name;
     const { ja, en } = b ? D.blockLabel(b.n) : { ja: '未割り当て', en: name };
     this.nameJaEl.textContent = ja || en;
     this.nameEnEl.textContent = ja ? en : '';
-    // highlight active item
-    for (const li of this.items)
-      li.classList.toggle('active', b && Number(li.dataset.cp) === b.s);
-  }
-
-  toggle() { this.open ? this.close() : this.openPop(); }
-
-  openPop() {
-    this.open = true;
-    this.pop.hidden = false;
-    this.btn.setAttribute('aria-expanded', 'true');
-    this.search.value = '';
-    this.filter('');
-    this.searchClear.hidden = true;
-    // Skip on mobile: auto-focusing the search field pops the virtual
-    // keyboard the instant this modal opens, covering most of it before the
-    // user has even seen the block list -- same reasoning as maybeFocus() in
-    // output.js. Desktop keeps the convenience of landing ready-to-type.
-    if (!window.matchMedia('(max-width: 768px)').matches) this.search.focus();
-    const active = this.listEl.querySelector('.active');
-    if (active) active.scrollIntoView({ block: 'center' });
-  }
-
-  close() {
-    this.open = false;
-    this.pop.hidden = true;
-    this.btn.setAttribute('aria-expanded', 'false');
   }
 }
 

@@ -1,0 +1,38 @@
+/* Private Use Area fallbacks for the "拡張" font mode only, in stack order
+   (css/styles.css):
+   1. Private Use Subset -- fonts/catrinity-pua.woff2, a subset of Catrinity
+      (Alexander Lange, SIL OFL 1.1) limited to U+E000-U+F8FF.
+   2. Private Use Ornaments -- fonts/kreative-ornaments-pua.woff2, a subset of
+      Kreative Square (Kreative Software, SIL OFL 1.1) limited to U+F802-U+F80D,
+      the initial range whose assignments agree with Apple's Hoefler Ornaments. It fills gaps such
+      as U+F80A/F80B before Font Awesome's unrelated house icons can win.
+   3. Font Awesome Free Solid -- fonts/fa-solid-900.woff2, last resort.
+   All use unicode-range, so they are only fetched when a PUA glyph is
+   rendered. The subset fonts are renamed because they are modified subsets.
+   License details: fonts/README.md. */
+@font-face {
+  font-family: 'Private Use Subset';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/catrinity-pua.woff2') format('woff2');
+  unicode-range: U+E000-F8FF;
+}
+
+@font-face {
+  font-family: 'Private Use Ornaments';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/kreative-ornaments-pua.woff2') format('woff2');
+  unicode-range: U+F802-F80D;
+}
+
+@font-face {
+  font-family: 'Font Awesome Free Solid';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('../fonts/fa-solid-900.woff2') format('woff2');
+  unicode-range: U+E000-F8FF;
+}

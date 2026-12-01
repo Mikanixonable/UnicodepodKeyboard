@@ -24,6 +24,10 @@ downloads them once when it first falls all the way through the font stack.
 Either way, the result is one combined stylesheet (css/fonts-extended.css)
 with @font-face rules pointing at the local files.
 
+Every @font-face family is prefixed "Bundled " so these web fonts are only
+used by the "拡張" stack in css/styles.css and never shadow a locally
+installed Noto font of the same name (the "Noto" mode relies on locals).
+
 Usage: python3 tools/fetch_rare_fonts.py
 """
 import os
@@ -107,10 +111,23 @@ def slug(family):
     return family.lower().replace(" ", "-")
 
 
+def cmap_unicode_range(codepoints):
+    """Collapse codepoints into a CSS unicode-range value."""
+    runs = []
+    for cp in sorted(codepoints):
+        if runs and cp == runs[-1][1] + 1:
+            runs[-1][1] = cp
+        else:
+            runs.append([cp, cp])
+    return ", ".join(
+        f"U+{a:04X}" if a == b else f"U+{a:04X}-{b:04X}" for a, b in runs
+    )
+
+
 def face_rule(family, fname, unicode_range=None):
     lines = [
         "@font-face {",
-        f"  font-family: '{family}';",
+        f"  font-family: 'Bundled {family}';",
         "  font-style: normal;",
         "  font-weight: 400;",
         "  font-display: swap;",
@@ -180,6 +197,7 @@ def bundle_family(family):
             with open(tmp_path, "wb") as f:
                 f.write(r.read())
         font = TTFont(tmp_path)
+        unicode_range = cmap_unicode_range(font.getBestCmap())
         font.flavor = "woff2"
         font.save(fpath)
     except Exception as e:
@@ -190,7 +208,7 @@ def bundle_family(family):
             os.remove(tmp_path)
     size = os.path.getsize(fpath)
     print(f"  OK: {fname} ({size:,} bytes, whole font, recompressed)", file=sys.stderr)
-    return [face_rule(family, fname)], size
+    return [face_rule(family, fname, unicode_range)], size
 
 
 def main():
