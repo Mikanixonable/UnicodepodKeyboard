@@ -1,4 +1,4 @@
-/* ---------- grid ---------- */
+/* ---------- character table: square cells, no gaps ------------------------- */
 .grid {
   flex: 1;
   min-height: 0;
@@ -6,34 +6,11 @@
   flex-direction: column;
 }
 
-.col-header {
-  flex: none;
-  display: grid;
-  grid-template-columns: var(--gutter) repeat(var(--cols), var(--cell-size)) var(--gutter);
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  font-size: .72rem;
-  scrollbar-gutter: stable;
-}
-
-.col-header .colh {
-  text-align: center;
-  padding: 4px 0;
-}
-
-.col-header .gutter {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .grid-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   position: relative;
-  scrollbar-gutter: stable;
 }
 
 .grid-sizer {
@@ -45,7 +22,7 @@
 
 .grid-rows {
   position: absolute;
-  top: 0;
+  top: var(--grid-pad-top);
   left: 0;
   right: 0;
   will-change: transform;
@@ -53,38 +30,21 @@
 
 .grid-row {
   display: grid;
-  grid-template-columns: var(--gutter) repeat(var(--cols), var(--cell-size)) var(--gutter);
+  grid-template-columns: repeat(var(--cols), var(--cell-size));
   height: var(--cell-size);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-}
-
-.gutter {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: .68rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.gutter .x {
-  opacity: .5;
 }
 
 .cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  border: none;
-  border-left: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
-  background: transparent;
-  color: var(--text);
-  padding: 2px 0;
+  gap: 2px;
+  min-width: 0;
   overflow: hidden;
-  position: relative;
+  padding: 2px 0;
+  border-radius: 0;
   /* long-press here opens our own context menu (see bindPointer() in
      grid.js/app.js); without this, mobile browsers show their native
      text-selection magnifier/handles over the glyph first instead. */
@@ -94,179 +54,84 @@
 }
 
 .cell .glyph {
-  font-size: clamp(1rem, calc(var(--cell-size) * 0.42), 1.65rem);
-  line-height: 1.05;
+  font-size: clamp(1.05rem, calc(var(--cell-size) * .44), 1.75rem);
+  line-height: 1.1;
   font-family: var(--font-glyph);
 }
 
 .cell .cp {
-  font-size: clamp(.52rem, calc(var(--cell-size) * 0.11), .72rem);
+  display: none;
   color: var(--muted);
+  font-size: clamp(.5rem, calc(var(--cell-size) * .16), .66rem);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-/* attribute-group color coding: a subtle tint plus a full-color bottom edge,
-   so the color reads as a cue without hurting glyph legibility */
+body.show-cp .cell .cp {
+  display: block;
+}
+
+body.show-cp .cell .glyph {
+  font-size: clamp(1rem, calc(var(--cell-size) * .38), 1.5rem);
+}
+
 .cell[data-group] {
-  background: color-mix(in srgb, var(--grp-color, transparent) 11%, transparent);
-  box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--grp-color, transparent) 55%, transparent);
+  background: color-mix(in srgb, var(--grp-color, transparent) var(--tint), transparent);
 }
 
-.cell[data-group="letter"] {
-  --grp-color: var(--grp-letter);
-}
-
-.cell[data-group="mark"] {
-  --grp-color: var(--grp-mark);
-}
-
-.cell[data-group="number"] {
-  --grp-color: var(--grp-number);
-}
-
-.cell[data-group="punct"] {
-  --grp-color: var(--grp-punct);
-}
-
-.cell[data-group="symbol"] {
-  --grp-color: var(--grp-symbol);
-}
-
-.cell[data-group="emoji"] {
-  --grp-color: var(--grp-emoji);
-}
-
-.cell[data-group="separator"] {
-  --grp-color: var(--grp-separator);
-}
-
-.cell[data-group="control"] {
-  --grp-color: var(--grp-control);
-}
-
-.cell[data-group="format"] {
-  --grp-color: var(--grp-format);
-}
-
-.cell[data-group="surrogate"] {
-  --grp-color: var(--grp-surrogate);
-}
-
-.cell[data-group="private"] {
-  --grp-color: var(--grp-private);
-}
-
-.cell[data-group="unassigned"] {
-  --grp-color: var(--grp-unassigned);
-}
-
-.cell[data-group="e1"] {
-  --grp-color: var(--era-e1);
-}
-
-.cell[data-group="e2"] {
-  --grp-color: var(--era-e2);
-}
-
-.cell[data-group="e3"] {
-  --grp-color: var(--era-e3);
-}
-
-.cell[data-group="e4"] {
-  --grp-color: var(--era-e4);
-}
-
-.cell[data-group="e5"] {
-  --grp-color: var(--era-e5);
-}
-
-.cell[data-group="e6"] {
-  --grp-color: var(--era-e6);
-}
-
-.cell[data-group="e7"] {
-  --grp-color: var(--era-e7);
-}
-
-.cell[data-group="e8"] {
-  --grp-color: var(--era-e8);
-}
-
-.cell[data-group="e9"] {
-  --grp-color: var(--era-e9);
-}
-
-.cell[data-group="e10"] {
-  --grp-color: var(--era-e10);
-}
-
-.cell[data-group="e11"] {
-  --grp-color: var(--era-e11);
-}
-
-.cell[data-group="e12"] {
-  --grp-color: var(--era-e12);
-}
-
-.cell[data-group="e13"] {
-  --grp-color: var(--era-e13);
-}
-
-.cell[data-group="e14"] {
-  --grp-color: var(--era-e14);
-}
-
-.cell[data-group="e15"] {
-  --grp-color: var(--era-e15);
-}
-
-.cell[data-group="e16"] {
-  --grp-color: var(--era-e16);
-}
-
-.cell[data-group="e17"] {
-  --grp-color: var(--era-e17);
-}
-
-.cell:hover {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-/* Restricted to real pointer/hover devices (mouse), not touch: the main
-   符号表 grid virtualizes its rows (rebuilding cells on every scroll frame
-   -- see grid.js render()), and touch browsers track :active by *screen
-   position*, not element identity. Scrolling shifts new cells under a touch
-   point that's still considered "down", so whatever cell ends up there
-   inherits a stuck-looking highlight that was really meant for the one
-   originally tapped. grid.js manages its own .pressed class explicitly
-   instead (cleared on pointerup/cancel/leave/scroll), which doesn't have
-   this failure mode. */
+/* Hover / press feedback only for a mouse: the grid rebuilds its rows while
+   scrolling and touch browsers track :active by screen position, which would
+   leave the wrong cell highlighted. */
 @media (hover: hover) and (pointer: fine) {
-  .cell:active {
-    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  button.cell:hover {
+    box-shadow: inset 0 0 0 100px var(--fill-2);
+  }
+
+  button.cell:active {
+    box-shadow: inset 0 0 0 100px var(--fill-3);
   }
 }
 
-.cell.pressed {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+/* the character a menu is open for */
+.cell.menu-anchor,
+.cell.menu-anchor[data-group] {
+  background: var(--solid);
+  color: var(--solid-ink);
 }
 
-.cell.fav {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--list-badge-color, var(--fav)) 65%, transparent);
+.cell.menu-anchor .cp,
+.cell.menu-anchor .mk {
+  color: var(--solid-ink);
 }
 
-.cell.fav[data-group] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--list-badge-color, var(--fav)) 65%, transparent),
-    inset 0 -2px 0 0 color-mix(in srgb, var(--grp-color, transparent) 55%, transparent);
+.art-tile.menu-anchor,
+.pattern-tile.menu-anchor {
+  background: var(--fill-3);
 }
 
-.cell.fav::after {
-  content: attr(data-badge);
+/* list mark: first list's shape (+ count), never colored */
+.mk {
   position: absolute;
   top: 2px;
   right: 3px;
-  font-size: .5rem;
-  color: var(--list-badge-color, var(--fav));
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  color: var(--mark);
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", system-ui, sans-serif;
+  font-size: clamp(.6rem, calc(var(--cell-size) * .22), .8rem);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.mk em {
+  font-size: .85em;
+  font-style: normal;
+  font-weight: 700;
+}
+
+body:not(.show-marks) .mk {
+  display: none;
 }
 
 .cell.blank .glyph::before {
@@ -281,24 +146,25 @@
 
 .cell.control .glyph {
   font-family: ui-monospace, "SF Mono", Consolas, monospace;
-  font-size: clamp(.55rem, calc(var(--cell-size) * 0.22), .85rem);
+  font-size: clamp(.55rem, calc(var(--cell-size) * .22), .85rem);
   font-weight: 600;
   color: var(--muted);
   letter-spacing: -.02em;
 }
 
-.cell.empty {
-  background: repeating-linear-gradient(45deg, transparent, transparent 5px,
-      color-mix(in srgb, var(--border) 30%, transparent) 5px, color-mix(in srgb, var(--border) 30%, transparent) 6px);
-  border-left: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+/* unassigned / not displayable: a dot keeps the position readable */
+.cell.empty,
+.cell.empty[data-group] {
+  background: transparent;
 }
 
-/* empty cells (unassigned / surrogate) get a group-tinted hatch instead of
-   the neutral one, so those "area attributes" stay visible too */
-.cell.empty[data-group] {
-  background: repeating-linear-gradient(45deg, transparent, transparent 5px,
-      color-mix(in srgb, var(--grp-color, var(--border)) 32%, transparent) 5px,
-      color-mix(in srgb, var(--grp-color, var(--border)) 32%, transparent) 6px);
+.cell.empty::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: .5;
 }
 
 .cell.flash {
@@ -307,21 +173,121 @@
 }
 
 @keyframes cell-flash {
-
-  0%,
-  100% {
-    box-shadow: inset 0 0 0 0 transparent;
-    background: transparent;
-  }
-
-  15% {
-    box-shadow: inset 0 0 0 2px var(--accent);
-    background: color-mix(in srgb, var(--accent) 34%, transparent);
-  }
-
-  60% {
-    box-shadow: inset 0 0 0 2px var(--accent);
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-  }
+  0%, 100% { box-shadow: inset 0 0 0 100px transparent; }
+  20%, 60% { box-shadow: inset 0 0 0 100px var(--fill-3); }
 }
 
+/* ---------- classification colors ---------- */
+.cell[data-group="letter"], .swatch[data-group="letter"] { --grp-color: var(--grp-letter); }
+.cell[data-group="mark"], .swatch[data-group="mark"] { --grp-color: var(--grp-mark); }
+.cell[data-group="number"], .swatch[data-group="number"] { --grp-color: var(--grp-number); }
+.cell[data-group="punct"], .swatch[data-group="punct"] { --grp-color: var(--grp-punct); }
+.cell[data-group="symbol"], .swatch[data-group="symbol"] { --grp-color: var(--grp-symbol); }
+.cell[data-group="emoji"], .swatch[data-group="emoji"] { --grp-color: var(--grp-emoji); }
+.cell[data-group="separator"], .swatch[data-group="separator"] { --grp-color: var(--grp-separator); }
+.cell[data-group="control"], .swatch[data-group="control"] { --grp-color: var(--grp-control); }
+.cell[data-group="format"], .swatch[data-group="format"] { --grp-color: var(--grp-format); }
+.cell[data-group="surrogate"], .swatch[data-group="surrogate"] { --grp-color: var(--grp-surrogate); }
+.cell[data-group="private"], .swatch[data-group="private"] { --grp-color: var(--grp-private); }
+.cell[data-group="unassigned"], .swatch[data-group="unassigned"] { --grp-color: var(--grp-unassigned); }
+.cell[data-group="e1"], .swatch[data-group="e1"] { --grp-color: var(--era-e1); }
+.cell[data-group="e2"], .swatch[data-group="e2"] { --grp-color: var(--era-e2); }
+.cell[data-group="e3"], .swatch[data-group="e3"] { --grp-color: var(--era-e3); }
+.cell[data-group="e4"], .swatch[data-group="e4"] { --grp-color: var(--era-e4); }
+.cell[data-group="e5"], .swatch[data-group="e5"] { --grp-color: var(--era-e5); }
+.cell[data-group="e6"], .swatch[data-group="e6"] { --grp-color: var(--era-e6); }
+.cell[data-group="e7"], .swatch[data-group="e7"] { --grp-color: var(--era-e7); }
+.cell[data-group="e8"], .swatch[data-group="e8"] { --grp-color: var(--era-e8); }
+.cell[data-group="e9"], .swatch[data-group="e9"] { --grp-color: var(--era-e9); }
+.cell[data-group="e10"], .swatch[data-group="e10"] { --grp-color: var(--era-e10); }
+.cell[data-group="e11"], .swatch[data-group="e11"] { --grp-color: var(--era-e11); }
+.cell[data-group="e12"], .swatch[data-group="e12"] { --grp-color: var(--era-e12); }
+.cell[data-group="e13"], .swatch[data-group="e13"] { --grp-color: var(--era-e13); }
+.cell[data-group="e14"], .swatch[data-group="e14"] { --grp-color: var(--era-e14); }
+.cell[data-group="e15"], .swatch[data-group="e15"] { --grp-color: var(--era-e15); }
+.cell[data-group="e16"], .swatch[data-group="e16"] { --grp-color: var(--era-e16); }
+.cell[data-group="e17"], .swatch[data-group="e17"] { --grp-color: var(--era-e17); }
+
+/* ---- "iOS表示" color mode (js/puaenv.js) -------------------------------
+   Each state differs by pattern / border style as well as color. Reported
+   on a real device: shown = solid frame, not shown = stripes. From public
+   font data: has glyph = dashed frame, no glyph = dotted outline, control
+   range = double frame. Conflicting = half fill. The glyph is dimmed where
+   iOS is not expected to show it, since the app's own glyph is unrelated. */
+.cell[data-group="ios-ok"] {
+  background: color-mix(in srgb, #35b987 30%, transparent);
+  box-shadow: inset 0 0 0 2px #35b987;
+}
+
+.cell[data-group="ios-ng"] {
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, #e0654f 42%, transparent) 0 4px, transparent 4px 9px);
+  box-shadow: inset 0 0 0 2px #e0654f;
+}
+
+.cell[data-group="ios-ng"] .glyph {
+  opacity: .45;
+}
+
+.cell[data-group="ios-mixed"] {
+  background: linear-gradient(135deg, color-mix(in srgb, #dba158 40%, transparent) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 2px #dba158;
+}
+
+.cell[data-group="ios-font"] {
+  background: color-mix(in srgb, #35b987 13%, transparent);
+  box-shadow: none;
+  outline: 1px dashed #35b987;
+  outline-offset: -3px;
+}
+
+.cell[data-group="ios-control"] {
+  background: color-mix(in srgb, #9483b8 16%, transparent);
+  box-shadow: none;
+  outline: 3px double #9483b8;
+  outline-offset: -4px;
+}
+
+.cell[data-group="ios-nofont"] .glyph {
+  opacity: .28;
+}
+
+.cell[data-group="ios-nofont"],
+.cell[data-group="ios-unknown"] {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dotted var(--muted);
+  outline-offset: -3px;
+}
+
+.swatch[data-group="ios-ok"] {
+  background: #35b987;
+}
+
+.swatch[data-group="ios-ng"] {
+  background: repeating-linear-gradient(45deg, #e0654f 0 2px, transparent 2px 4px);
+  box-shadow: 0 0 0 1px #e0654f;
+}
+
+.swatch[data-group="ios-mixed"] {
+  background: linear-gradient(135deg, #dba158 50%, transparent 50%);
+  box-shadow: 0 0 0 1px #dba158;
+}
+
+.swatch[data-group="ios-font"] {
+  background: color-mix(in srgb, #35b987 25%, transparent);
+  box-shadow: none;
+  border: 1px dashed #35b987;
+}
+
+.swatch[data-group="ios-control"] {
+  background: transparent;
+  box-shadow: none;
+  border: 3px double #9483b8;
+}
+
+.swatch[data-group="ios-nofont"],
+.swatch[data-group="ios-unknown"] {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dotted var(--muted);
+}

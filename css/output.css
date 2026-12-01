@@ -1,63 +1,43 @@
-/* ---------- output ---------- */
+/* ---------- output --------------------------------------------------------- */
 .output-area {
-  position: relative;
   flex: none;
-  padding: 12px clamp(10px, 3vw, 20px);
-  background: var(--panel);
+  padding: 4px 10px 0;
 }
 
-.clear-circle-btn {
-  position: absolute;
-  top: 20px;
-  right: clamp(18px, 3vw, 28px);
-  z-index: 1;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  border: none;
-  background: color-mix(in srgb, var(--elevated) 65%, transparent);
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.out-box {
+  border-radius: var(--R);
+  background: var(--fill-1);
+  padding: 2px 5px 3px;
 }
 
-.clear-circle-btn:hover {
-  background: color-mix(in srgb, var(--danger) 25%, transparent);
-  color: var(--danger);
+.out-box:focus-within {
+  background: var(--fill-2);
 }
 
 /* clips the fake caret (see output.js updateFakeCaret) to the textarea's own
    box, so scrolling/overflow can never make it poke out above/below the
-   output area -- it also just naturally hugs #output's size, since the
-   mirror/caret are the only other (absolutely positioned, out-of-flow)
-   children. */
+   output area. */
 .ta-wrap {
   position: relative;
   overflow: hidden;
 }
 
 #output {
+  display: block;
   width: 100%;
-  resize: vertical;
+  height: calc(1.6em * 4 + 16px);
   min-height: 3.2em;
-  max-height: 34vh;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel-2);
+  max-height: 30vh;
+  resize: vertical;
+  padding: 10px 11px 6px;
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: var(--text);
+  caret-color: var(--text);
   font-family: var(--font-glyph);
-  /* ~70% of the old 1.15rem */
-  font-size: .8rem;
+  font-size: .85rem;
   line-height: 1.6;
-}
-
-#output:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
 }
 
 /* Custom caret shown only when #output isn't actually focused (mobile --
@@ -71,7 +51,7 @@
   position: absolute;
   display: none;
   width: 2px;
-  background: var(--accent);
+  background: var(--text);
   pointer-events: none;
   animation: fake-caret-blink 1s step-end infinite;
 }
@@ -80,45 +60,38 @@
   50% { opacity: 0; }
 }
 
-.output-bar {
+.out-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  flex-wrap: wrap;
+  gap: 2px;
 }
 
-.btn-group {
+.key-row {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
 }
 
-.count {
-  color: var(--muted);
-  font-size: .82rem;
-  white-space: nowrap;
+.key-row .capsule {
+  padding: 0 12px;
 }
 
-.btn {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--elevated);
-  color: var(--text);
-  line-height: 1;
-  transition: background .12s, border-color .12s, transform .05s;
+.caret-pad {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: 999px;
+  background: var(--fill-1);
 }
 
-.btn:active {
-  transform: translateY(1px);
+.pad-key {
+  flex: 0 1 38px;
+  width: 38px;
+  min-width: 26px;
+  height: var(--btn);
 }
 
-.btn.primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: transparent;
-  font-weight: 600;
+#del-btn {
+  width: 42px;
 }
-

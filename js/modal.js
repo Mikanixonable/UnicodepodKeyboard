@@ -16,6 +16,23 @@
     UrlState.set('cp', cp == null ? null : cp.toString(16).toUpperCase());
   }
 
+  const BUNDLED_PUA_LABELS = {
+    subset: 'Private Use Subset（同梱。<a href="https://catrinity-font.de" target="_blank" rel="noopener">Catrinity</a> 由来、SIL OFL 1.1）',
+    ornaments: 'Private Use Ornaments（同梱。<a href="https://www.kreativekorp.com/software/fonts/ksquare/" target="_blank" rel="noopener">Kreative Square</a> 由来、SIL OFL 1.1）',
+    fontawesome: '<a href="https://fontawesome.com" target="_blank" rel="noopener">Font Awesome Free</a>（同梱。アイコンは <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）',
+  };
+
+  // Which font draws a Private Use Area glyph in the current font mode. Only
+  // the bundled fonts are knowable; the browser does not reveal OS fallbacks.
+  function puaSourceText(cp) {
+    let source = '端末のフォント（同梱の私用領域フォントは「拡張」のみ）';
+    if (document.documentElement.dataset.font === 'extended') {
+      source = BUNDLED_PUA_LABELS[D.bundledPuaFontOf(cp)]
+        || '同梱フォントに字形なし（表示される場合は端末のフォント）';
+    }
+    return `${source}<br><span class="legend-en">私用領域の字形はフォント依存です。他の端末やアプリでは、字形が違うか表示されないことがあります。</span>`;
+  }
+
   class DetailModal {
     constructor(root, { onInsert, onReveal, onAddMenu, onCopyDone, mylists }) {
       this.root = root;
@@ -26,24 +43,24 @@
       this.fav = mylists;
       this.cp = null;
 
+      const { icon } = window.App.Util;
       root.innerHTML = `
       <div class="modal-backdrop"></div>
       <div class="modal-box" role="dialog" aria-modal="true" aria-label="文字の詳細">
         <div class="modal-close-anchor">
-          <button type="button" class="modal-close" aria-label="閉じる">✕</button>
+          <button type="button" class="modal-close icon-btn sm filled" aria-label="閉じる">${icon('x')}</button>
         </div>
         <div class="modal-nav">
-          <button type="button" class="nav-prev" aria-label="前の文字">‹</button>
+          <button type="button" class="icon-btn filled nav-prev" title="前の文字" aria-label="前の文字">${icon('left')}</button>
           <div class="modal-glyph"></div>
-          <button type="button" class="nav-next" aria-label="次の文字">›</button>
+          <button type="button" class="icon-btn filled nav-next" title="次の文字" aria-label="次の文字">${icon('right')}</button>
         </div>
         <div class="modal-name"></div>
         <div class="modal-actions">
-          <button type="button" class="btn reveal-btn">符号表</button>
-          <button type="button" class="btn insert-btn">入力</button>
-          <button type="button" class="btn copy-btn">⧉</button>
-          <button type="button" class="btn fav-btn"></button>
-          <button type="button" class="btn add-btn">📁</button>
+          <button type="button" class="icon-btn filled reveal-btn" title="符号表で表示" aria-label="符号表で表示">${icon('locate')}</button>
+          <button type="button" class="icon-btn filled insert-btn primary" title="入力" aria-label="入力">${icon('in')}</button>
+          <button type="button" class="icon-btn filled copy-btn" title="コピー" aria-label="コピー">${icon('copy')}</button>
+          <button type="button" class="icon-btn filled fav-btn" title="マイリストに登録" aria-label="マイリストに登録">${icon('star')}</button>
         </div>
         <dl class="modal-info"></dl>
       </div>`;
@@ -52,7 +69,6 @@
       this.nameEl = root.querySelector('.modal-name');
       this.infoEl = root.querySelector('.modal-info');
       this.copyBtn = root.querySelector('.copy-btn');
-      this.addBtn = root.querySelector('.add-btn');
       this.revealBtn = root.querySelector('.reveal-btn');
       this.favBtn = root.querySelector('.fav-btn');
 
@@ -62,16 +78,15 @@
       root.querySelector('.nav-next').addEventListener('click', () => this.step(1));
       root.querySelector('.insert-btn').addEventListener('click', () => this.onInsert(this.cp));
       this.copyBtn.addEventListener('click', () => this.copy());
-      this.addBtn.addEventListener('click', () => {
-        if (this.cp == null || !this.onAddMenu) return;
-        const rect = this.addBtn.getBoundingClientRect();
-        this.onAddMenu(this.cp, rect);
-      });
       this.revealBtn.addEventListener('click', () => { if (this.cp != null && this.onReveal) this.onReveal(this.cp); });
-      this.favBtn.addEventListener('click', () => { this.fav.toggle(this.cp); this.updateFav(); });
+      // same check menu as everywhere else a character is added to lists
+      this.favBtn.addEventListener('click', () => {
+        if (this.cp != null && this.onAddMenu) this.onAddMenu(this.cp, this.favBtn.getBoundingClientRect());
+      });
 
       document.addEventListener('keydown', (e) => {
-        if (this.root.hidden) return;
+        // an open menu takes Escape first
+        if (this.root.hidden || e.defaultPrevented) return;
         if (e.key === 'Escape') this.close();
         else if (e.key === 'ArrowLeft') this.step(-1);
         else if (e.key === 'ArrowRight') this.step(1);
@@ -134,12 +149,7 @@
     }
 
     updateFav() {
-      const on = this.fav.has(this.cp);
-      const label = this.fav.activeLabel || 'マイリスト';
-      this.favBtn.textContent = '★';
-      this.favBtn.title = on ? `${label}から外す` : `${label}に追加`;
-      this.favBtn.setAttribute('aria-label', this.favBtn.title);
-      this.favBtn.classList.toggle('on', on);
+      this.favBtn.classList.toggle('member', this.fav.listsWith(this.cp).length > 0);
     }
 
     render() {
@@ -176,6 +186,8 @@
         ['文字の種類', groupText],
         ['追加時期', eraText],
         desc ? ['説明', desc] : null,
+        D.isBmpPua(cp) ? ['字形の出所', puaSourceText(cp)] : null,
+        D.isBmpPua(cp) ? ['環境別の表示', window.App.PuaEnv.tableHtml(cp)] : null,
         ['UTF-8', D.utf8Bytes(cp).join(' ')],
         ['UTF-16', D.utf16Units(cp).join(' ')],
         ['HTML', `&amp;#${cp}; &nbsp; &amp;#x${D.hex(cp)};`],

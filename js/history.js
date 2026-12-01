@@ -33,6 +33,13 @@ class History {
     this.emit();
   }
 
+  // Puts a previous list back (undo of delete / clear).
+  restore(list) {
+    this.list = [...list];
+    this.save();
+    this.emit();
+  }
+
   clear() {
     this.list = [];
     this.save();

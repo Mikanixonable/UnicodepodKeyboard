@@ -3,17 +3,23 @@
 // service workers for file:// pages, so this file is simply never fetched
 // in that mode (see the guarded registration in index.html).
 //
-// Bump CACHE_VERSION whenever any precached file changes so clients pick up
-// the new versions instead of serving stale ones from the old cache.
-const CACHE_VERSION = 'v5';
-const CACHE_NAME = `unicodepod-${CACHE_VERSION}`;
+// Two caches:
+//  - CACHE_NAME: the app shell. Network-first, so a reload shows the deployed
+//    files; the cache is the offline fallback. Bump CACHE_VERSION when
+//    PRECACHE_URLS or this file's behavior changes.
+//  - FONT_CACHE_NAME: fonts/*.woff2. Cache-first, and kept across
+//    CACHE_VERSION bumps. Bump FONT_CACHE_VERSION whenever the contents of an
+//    existing font file change.
+const CACHE_PREFIX = 'unicodepod-';
+const CACHE_VERSION = 'v14';
+const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
+const FONT_CACHE_VERSION = 'v2';
+const FONT_CACHE_NAME = `${CACHE_PREFIX}fonts-${FONT_CACHE_VERSION}`;
 
 // App shell: everything needed for the app to boot and be usable offline.
-// The rare-script fonts (fonts/*.woff2, ~7MB total) are deliberately NOT
+// The bundled fonts (fonts/*.woff2, ~7MB total) are deliberately NOT
 // precached -- they're only fetched on demand (via @font-face unicode-range)
-// when "拡張" font mode is on AND a matching glyph is actually rendered, and
-// are cached at runtime instead (see the fetch handler below) so a normal
-// visit doesn't pay for downloading all of them upfront.
+// when "拡張" font mode is on AND a matching glyph is actually rendered.
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -24,7 +30,6 @@ const PRECACHE_URLS = [
   './css/output.css',
   './css/inputarea.css',
   './css/blockheader.css',
-  './css/blockpopup.css',
   './css/legend.css',
   './css/blocksidebar.css',
   './css/grid.css',
@@ -37,16 +42,21 @@ const PRECACHE_URLS = [
   './css/responsive.css',
   './css/motion.css',
   './css/fonts-extended.css',
+  './css/fonts-pua.css',
   './data/segments.js',
   './data/blocks.js',
   './data/categories.js',
   './data/age.js',
   './data/block_names_ja.js',
+  './data/pua_fonts.js',
+  './data/pua_env.js',
+  './data/pua_ios.js',
   './data/names.js',
   './data/descriptions.js',
   './js/util.js',
   './js/toast.js',
   './js/data.js',
+  './js/puaenv.js',
   './js/menu.js',
   './js/colormode.js',
   './js/favhighlight.js',
@@ -73,9 +83,7 @@ const PRECACHE_URLS = [
   './js/modal_pattern.js',
   './js/panel_pattern.js',
   './js/panel_convert.js',
-  './js/panel_current.js',
-  './js/panel_history.js',
-  './js/panel_mylist.js',
+  './js/panel_lists.js',
   './js/outputbar.js',
   './js/displaysettings.js',
   './js/mobilelayout.js',
@@ -91,7 +99,8 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      // 'reload' skips the HTTP cache so the new shell is really the new one.
+      .then((cache) => cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -99,34 +108,55 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
+      // Cache Storage is shared by the whole origin: only delete our own.
       .then((names) => Promise.all(
-        names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))
+        names
+          .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME && n !== FONT_CACHE_NAME)
+          .map((n) => caches.delete(n))
       ))
       .then(() => self.clients.claim())
   );
 });
 
-// Cache-first for everything same-origin: this is a static, mostly-frozen
-// app (Unicode data doesn't change between visits), so staleness isn't a
-// concern -- a new deploy just bumps CACHE_VERSION instead. Runtime-caches
-// anything not in PRECACHE_URLS too (e.g. fonts/*.woff2), so the rare-script
-// fonts become available offline after their first use.
+function store(cacheName, req, res) {
+  const copy = res.clone();
+  return caches.open(cacheName).then((cache) => cache.put(req, copy)).catch(() => { /* quota etc. */ });
+}
+
+async function fontCacheFirst(e) {
+  const cache = await caches.open(FONT_CACHE_NAME);
+  const cached = await cache.match(e.request);
+  if (cached) return cached;
+  // 'no-cache' revalidates, so a bumped FONT_CACHE_VERSION gets the new file.
+  const res = await fetch(e.request, { cache: 'no-cache' });
+  if (res.ok) e.waitUntil(store(FONT_CACHE_NAME, e.request, res));
+  return res;
+}
+
+async function networkFirst(e) {
+  const req = e.request;
+  const isPage = req.mode === 'navigate';
+  const fromCache = () => caches.open(CACHE_NAME)
+    .then((cache) => cache.match(req, { ignoreSearch: isPage }));
+  try {
+    const res = await (isPage ? fetch(req) : fetch(req, { cache: 'no-cache' }));
+    if (res.ok && !new URL(req.url).search) e.waitUntil(store(CACHE_NAME, req, res));
+    // A proxy in front of a stopped server answers 5xx rather than failing.
+    if (res.status >= 500) return (await fromCache()) || res;
+    return res;
+  } catch (err) {
+    const cached = await fromCache();
+    if (cached) return cached;
+    throw err;
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  e.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }).catch(() => cached);
-    })
-  );
+  const isFont = url.pathname.includes('/fonts/') && url.pathname.endsWith('.woff2');
+  e.respondWith(isFont ? fontCacheFirst(e) : networkFirst(e));
 });

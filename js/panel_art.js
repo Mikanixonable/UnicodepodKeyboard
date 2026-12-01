@@ -4,7 +4,7 @@ const Toast = window.App.Toast;
 const Board = window.App.Board;
 const ArtShare = window.App.ArtShare;
 const { openMenu } = window.App.Menu;
-const { escapeHtml, copyText, nextListName } = window.App.Util;
+const { escapeHtml, copyText, nextListName, icon } = window.App.Util;
 
 // Unicode Art tiles: each is a saved whole-string snapshot of the output
 // area (not per-codepoint like the other boards), so it gets its own
@@ -85,10 +85,10 @@ window.App.ArtPanel = class ArtPanel {
       const work = art.items.find((w) => w.id === id);
       if (!work) return [];
       const items = [
-        { label: '📝 編集', onClick: () => artEditModal.open(work) },
-        { label: '✎ 名前を変更', onClick: () => renameArt(work) },
+        { label: '編集', icon: 'edit', onClick: () => artEditModal.open(work) },
+        { label: '名前を変更', icon: 'edit', onClick: () => renameArt(work) },
         {
-          label: '🔗 共有用リンクをコピー',
+          label: '共有用リンクをコピー', icon: 'link',
           onClick: async () => {
             const ok = await copyText(ArtShare.buildUrl(work.text));
             Toast.show(ok ? '共有用リンクをコピーしました' : 'リンクのコピーに失敗しました');
@@ -96,47 +96,76 @@ window.App.ArtPanel = class ArtPanel {
         },
       ];
       for (const list of artLists.lists) {
-        const has = artLists.hasIn(list.id, id);
         items.push({
-          label: `${list.icon} ${list.name}${has ? 'から外す' : 'に追加'}`,
-          onClick: () => artLists.toggleIn(list.id, id),
+          symbol: list.icon,
+          label: list.name,
+          checked: artLists.hasIn(list.id, id),
+          onClick: () => {
+            const wasPresent = artLists.hasIn(list.id, id);
+            const before = [...list.items];
+            artLists.toggleIn(list.id, id);
+            if (wasPresent) {
+              Toast.show(`${list.icon} ${list.name} から削除しました`,
+                { onClick: () => artLists.setItems(list.id, before) });
+            }
+          },
         });
       }
-      items.push({ label: '削除', onClick: () => art.remove(id) });
+      items.push({
+        label: '削除', icon: 'trash', danger: true,
+        onClick: () => {
+          const index = art.items.findIndex((w) => w.id === id);
+          const snapshot = { ...work };
+          art.remove(id);
+          Toast.show('作品を削除しました', { onClick: () => art.insert(snapshot, index) });
+        },
+      });
       return items;
     };
 
-    // Single dropdown (全て + every artLists list, お気に入り included since
-    // it's just artLists' built-in first entry) replaces separate sub-tabs --
-    // selecting a list also makes it artLists.activeId, so create/rename/
-    // delete always act on whatever's currently shown.
+    // One row of chips (全て + every artLists list, お気に入り included since
+    // it's artLists' built-in first entry). Selecting a list also makes it
+    // artLists.activeId; "…" acts on whatever is shown.
     const ART_ALL_VIEW = 'all';
     let artView = ART_ALL_VIEW;
 
     const artBoard = rootEl.querySelector('#art-board');
-    const artViewSelect = rootEl.querySelector('#art-view-select');
-    const artMylistAddBtn = rootEl.querySelector('#art-mylist-add');
-    const artMylistRenameBtn = rootEl.querySelector('#art-mylist-rename');
-    const artMylistDeleteBtn = rootEl.querySelector('#art-mylist-delete');
+    const artChips = rootEl.querySelector('#art-view-chips');
+    const artMoreBtn = rootEl.querySelector('#art-mylist-more');
 
-    const renderArtViewSelect = () => {
-      const options = [`<option value="${ART_ALL_VIEW}">全て</option>`].concat(
-        artLists.lists.map((list) => `<option value="${list.id}">${escapeHtml(`${list.icon} ${list.name}`)}</option>`)
-      );
-      artViewSelect.innerHTML = options.join('');
-      artViewSelect.value = artView;
+    const renderArtChips = () => {
+      const scrollLeft = artChips.scrollLeft;
+      artChips.innerHTML = '';
+      const entries = [
+        { id: ART_ALL_VIEW, label: '全て', iconName: 'art' },
+        ...artLists.lists.map((list) => ({ id: list.id, label: list.name, symbol: list.icon })),
+      ];
+      for (const entry of entries) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.classList.toggle('active', entry.id === artView);
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(entry.id === artView));
+        b.innerHTML = (entry.iconName ? icon(entry.iconName) : `<span class="chip-symbol">${escapeHtml(entry.symbol)}</span>`) +
+          `<span>${escapeHtml(entry.label)}</span>`;
+        b.addEventListener('click', () => {
+          artView = entry.id;
+          if (entry.id !== ART_ALL_VIEW) artLists.setActive(entry.id);
+          renderArtChips();
+          drawArtBoard();
+        });
+        artChips.appendChild(b);
+      }
+      artChips.scrollLeft = scrollLeft;
       const list = artView === ART_ALL_VIEW ? null : artLists.findList(artView);
-      const locked = !list || list.builtIn; // 全て・お気に入り (built-in) can't be renamed/deleted
-      artMylistRenameBtn.disabled = locked;
-      artMylistRenameBtn.title = locked ? '名前を変更できません' : `${list.name} の名前を変更`;
-      artMylistDeleteBtn.disabled = locked;
-      artMylistDeleteBtn.title = locked ? '削除できません' : `${list.name} を削除`;
+      artMoreBtn.disabled = !list || list.builtIn; // 全て・お気に入り are fixed
     };
 
     const drawArtBoard = () => {
       if (artView === ART_ALL_VIEW) {
         renderArtBoard(artBoard, art.items,
-          '保存された作品はまだありません。<br>「＋ 現在の出力部を保存」を押してください。');
+          '保存された作品はまだありません。<br>「保存」を押してください。');
         return;
       }
       const list = artLists.findList(artView);
@@ -146,64 +175,49 @@ window.App.ArtPanel = class ArtPanel {
     };
     Board.bindTiles(artBoard, '.art-tile[data-art-id]', 'artId', insertArt, artMenuItems);
 
-    // Named so both the desktop buttons and the mobile "マイリスト操作" combined
-    // menu (see #art-mylist-menu-btn below) can share the same logic.
-    const doArtMylistAdd = () => {
-      const suggested = nextListName(artLists.lists);
-      const name = window.prompt('新しいマイリスト名を入力してください', suggested);
+    rootEl.querySelector('#art-mylist-add').addEventListener('click', () => {
+      const name = window.prompt('新しいマイリスト名を入力してください', nextListName(artLists.lists));
       if (!name) return;
-      const list = artLists.createList(name);
-      artView = list.id;
-      renderArtViewSelect();
-      drawArtBoard();
-    };
-    const doArtMylistRename = () => {
-      const list = artView === ART_ALL_VIEW ? null : artLists.findList(artView);
-      if (!list || list.builtIn) return;
-      const name = window.prompt('新しい名前を入力してください', list.name);
-      if (!name) return;
-      artLists.renameList(list.id, name);
-    };
-    const doArtMylistDelete = () => {
-      const list = artView === ART_ALL_VIEW ? null : artLists.findList(artView);
-      if (!list || list.builtIn) return;
-      if (!window.confirm(`「${list.name}」を削除しますか？`)) return;
-      artLists.removeList(list.id);
-      artView = ART_ALL_VIEW;
-      renderArtViewSelect();
-      drawArtBoard();
-    };
-
-    artViewSelect.addEventListener('change', () => {
-      artView = artViewSelect.value;
-      if (artView !== ART_ALL_VIEW) artLists.setActive(artView);
-      renderArtViewSelect();
+      artView = artLists.createList(name).id;
+      renderArtChips();
       drawArtBoard();
     });
-    artMylistAddBtn.addEventListener('click', doArtMylistAdd);
-    artMylistRenameBtn.addEventListener('click', doArtMylistRename);
-    artMylistDeleteBtn.addEventListener('click', doArtMylistDelete);
 
-    // Mobile: the three buttons above are hidden (see .board-bar .mylist-actions
-    // in the max-width:768px media query) in favor of one combined "マイリスト
-    //操作" button, offering the three choices first -- same ★/↺ pattern as
-    // elsewhere in the top bar.
-    rootEl.querySelector('#art-mylist-menu-btn').addEventListener('click', (e) => {
-      const r = e.currentTarget.getBoundingClientRect();
+    const showView = (view) => {
+      artView = view;
+      renderArtChips();
+      drawArtBoard();
+    };
+    artMoreBtn.addEventListener('click', () => {
       const list = artView === ART_ALL_VIEW ? null : artLists.findList(artView);
-      const locked = !list || list.builtIn;
-      openMenu(r.left, r.bottom + 6, [
-        { label: '＋ 作成', onClick: doArtMylistAdd },
-        ...(locked ? [] : [
-          { label: '名前変更', onClick: doArtMylistRename },
-          { label: '削除', onClick: doArtMylistDelete },
-        ]),
-      ]);
+      if (!list || list.builtIn) return;
+      const r = artMoreBtn.getBoundingClientRect();
+      openMenu(r.right, r.bottom + 6, [
+        {
+          label: '名前を変更', icon: 'edit',
+          onClick: () => {
+            const name = window.prompt('新しい名前を入力してください', list.name);
+            if (name) artLists.renameList(list.id, name);
+          },
+        },
+        {
+          label: 'このリストを削除', icon: 'trash', danger: true,
+          onClick: () => {
+            const index = artLists.lists.findIndex((l) => l.id === list.id);
+            const snapshot = { id: list.id, name: list.name, icon: list.icon, items: [...list.items], builtIn: list.builtIn };
+            artLists.removeList(list.id);
+            showView(ART_ALL_VIEW);
+            Toast.show(`「${list.name}」を削除しました`, {
+              onClick: () => { artLists.restoreList(snapshot, index); showView(snapshot.id); },
+            });
+          },
+        },
+      ], { align: 'right' });
     });
 
-    artLists.subscribe(() => { renderArtViewSelect(); drawArtBoard(); });
+    artLists.subscribe(() => { renderArtChips(); drawArtBoard(); });
     art.subscribe(drawArtBoard);
-    renderArtViewSelect();
+    renderArtChips();
     drawArtBoard();
 
     rootEl.querySelector('#save-art-btn').addEventListener('click', () => {

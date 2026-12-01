@@ -15,21 +15,33 @@ open index.html
 
 - [SPEC.md](SPEC.md): UI・機能・名称・データ構成をまとめた正本
 - [dev.md](dev.md): 開発メモと未対応タスク
+- この README の末尾「WebUIの構造メモ」: 実装の層とファイルの対応
 
 ## 実装の入口
 
 - `index.html`: UI 骨格と script/link 読み込み
-- `css/`: レイアウトと見た目。セクションごとに分割済み（`base.css` / `layout.css` / `output.css` / `inputarea.css` / `blockheader.css` / `blockpopup.css` / `legend.css` / `blocksidebar.css` / `grid.css` / `charboard.css` / `art.css` / `menu.css` / `modal.css` / `convert.css` / `toast.css` / `loading.css`、横断的な `responsive.css` / `motion.css`、希少スクリプト用フォント面のみを扱う `fonts-extended.css`）。`index.html` の `<link>` 順がそのままカスケード順になるので、分割ファイルを追加・変更する際は元の並びを崩さないこと。
+- `css/`: レイアウトと見た目。区分ごとに分割している（配色などの変数と共通部品は `base.css`、画面の区分ごとのファイル、横断的な `responsive.css` / `motion.css`、同梱フォントの `fonts-extended.css` / `fonts-pua.css`）。`index.html` の `<link>` 順がそのままカスケード順なので、追加・変更するときは並びを崩さないこと。
 - `js/app.js`: 各ストア・各コンポーネントの生成と結線のみを行うエントリーポイント
+
+## いまの画面
+
+- 出力部、入力部（`符号表` / `文字リスト` / `Unicode Art` / `文字変換` の 4 タブ）、左の「表示」と右の「移動と検索」の 2 つのサイドバー。幅 1100px 以上では両方を常設し、それより狭い画面では左右から引き出す。
+- 符号表は 16 列（幅 768px 以下は 8 列）の仮想スクロール。
+- 見た目は、枠線のない角丸と、浮く面だけのガラス。色は意味がある所だけに使う（決まりは [SPEC.md](SPEC.md) §2.1、操作の決まりは §2.2）。
 
 
 ---
 
-# Unicode Input App — 要件定義書
+# Unicode Input App — 要件定義書（開発当初の記録）
 
-> このドキュメントは、単独で文脈が読み取れることを目的とした要件のまとめである。
-> 次工程（詳細設計）はこの文書のみを参照すれば全体像が把握できるように記述する。
-> 未確定事項・設計判断の根拠・却下した代替案も明記する。
+> **これは開発当初の要件定義で、現在の実装とは一致しない箇所がある。**
+> 画面構成、操作、永続化などの現在の仕様は [SPEC.md](SPEC.md) を正とする。
+> 設計判断の根拠と却下した代替案（特に §4 の収録範囲とフォント）の記録として残している。
+>
+> 主な違い: 画面は 2 領域ではなく左右のサイドバーを持つ（§3・§14）。符号表のコードポイントは既定で非表示で、
+> 文字詳細は長押し/右クリックのメニューから開く（§7・§9）。お気に入りは複数のマイリストになり、保存対象も増えた（§10〜§12）。
+> ブロック一覧のプルダウンは右サイドバーの検索に統合した（§8）。狭い画面の符号表は 8 列（§14）。
+> 共有リンクと同梱フォントは実装済み（§17）。
 
 ---
 
@@ -251,16 +263,21 @@ CJK 統合漢字（拡張含む）・CJK 互換漢字・ハングル音節は名
 
 # WebUIの構造メモ
 
-このアプリは、`index.html` を入口にした classic script 構成で、`window.App.*` 名前空間に機能を分割している（js/ 配下 35 ファイル）。以前は「データ層」「状態層」「表示層」「接続層」の4層で説明していたが、js/app.js（旧1108行）を分割した際に、ストアとビューのどちらにも属さない「横断サービス」（挿入時の履歴記録・共有コンテキストメニュー・トースト通知・URL共有）が独立ファイルとして残ったため、無理に既存4層へ押し込めず「横断サービス層」を追加した5層で整理する。
+このアプリは、`index.html` を入口にした classic script 構成で、`window.App.*` 名前空間に機能を分割している（この節は現在の実装に合わせて保守する）。以前は「データ層」「状態層」「表示層」「接続層」の4層で説明していたが、js/app.js（旧1108行）を分割した際に、ストアとビューのどちらにも属さない「横断サービス」（挿入時の履歴記録・共有コンテキストメニュー・トースト通知・URL共有）が独立ファイルとして残ったため、無理に既存4層へ押し込めず「横断サービス層」を追加した5層で整理する。
 
 ### 1. データ層
 
-- [js/util.js](js/util.js): 他の `App.*` モジュールに依存しない基盤ユーティリティ（`escapeHtml`、`storage`、`bindLongPressMenu`、`distinctCodepoints`、`copyText`、`nextListName`）。読み込み順の先頭に置かれ、`js/data.js` を含む全モジュールから使われる。
+- [js/util.js](js/util.js): 他の `App.*` モジュールに依存しない基盤ユーティリティ（`escapeHtml`、`storage`、`bindLongPressMenu`、`distinctCodepoints`、`copyText`、`nextListName`、アイコン、押し続けの繰り返し、2 回押しの削除、セグメントのレンズ）。読み込み順の先頭に置かれ、`js/data.js` を含む全モジュールから使われる。
 - [js/data.js](js/data.js): Unicode の基礎データと共通ユーティリティ。コードポイントの範囲判定、分類、グリッド行計算、名称取得、属性色分けの判定を担当する中核。
 - [data/segments.js](data/segments.js): 収録範囲の単一の真実。
 - [data/blocks.js](data/blocks.js): Unicode ブロック定義。
 - [data/categories.js](data/categories.js): General Category のランレングス圧縮データ。
-- [data/names.js](data/names.js): 文字名の遅延ロード対象。
+- [data/names.js](data/names.js) / [data/descriptions.js](data/descriptions.js): 文字名と説明の遅延ロード対象。
+- [data/age.js](data/age.js): 文字が追加されたバージョン。
+- [js/puaenv.js](js/puaenv.js): 私用領域の環境別の表示状況（色分け「iOS表示」と文字詳細の表）。
+- [data/pua_env.js](data/pua_env.js): 実機で確認した表示結果（手書き）。
+- [data/pua_ios.js](data/pua_ios.js): iOS の同梱フォントが持つ私用領域の範囲（[tools/gen_pua_ios.mjs](tools/gen_pua_ios.mjs) で生成。出典は [amake/CodePointCoverage](https://github.com/amake/CodePointCoverage)、MIT）。
+- [data/pua_fonts.js](data/pua_fonts.js): 同梱 PUA フォントの収録範囲（[tools/build_pua_font.mjs](tools/build_pua_font.mjs) で生成）。
 - [data/block_names_ja.js](data/block_names_ja.js): ブロック名の日本語訳。
 - [js/convert.js](js/convert.js): 「文字変換」タブの変換スタイル定義（文字単位の置換テーブル。永続化なし）。
 
@@ -273,8 +290,8 @@ localStorage への永続化を持つか、購読可能な状態（`subscribe`/`
 - [js/history.js](js/history.js): 入力履歴の永続化と購読。
 - [js/artworks.js](js/artworks.js)（旧 art.js）/ [js/artlists.js](js/artlists.js): Unicode Art の作品（`UnicodeArt`）とそのマイリスト（`ArtLists`）の永続化と購読。
 - [js/artpatterns.js](js/artpatterns.js): パターン工房。パターン定義の永続化と、展開エンジン（`{参照}`・`[ランダム選択]`・`{_}` を含む「技」の適用。SPEC.md §4.4 参照）。
-- [js/colormode.js](js/colormode.js): グリッド等の色分けモード（なし/種類/追加時期）の永続化と購読。
-- [js/favhighlight.js](js/favhighlight.js): マイリスト文字のハイライト表示可否の永続化と購読。
+- [js/colormode.js](js/colormode.js): グリッド等の色分けモード（なし/種類/追加時期/iOS表示）の永続化と購読。
+- [js/favhighlight.js](js/favhighlight.js): 「リスト印」の表示状態の永続化と購読。
 - [js/blockfavorites.js](js/blockfavorites.js): お気に入りブロック（ユーザーが並べ替え可能な順序付きリスト）の永続化と購読。
 - [js/urlstate.js](js/urlstate.js): URL の location.hash を key=value の集合として読み書きする共有ユーティリティ（タブ・文字詳細・Art共有リンクなどが個別の key を持つ）。
 
@@ -283,35 +300,33 @@ localStorage への永続化を持つか、購読可能な状態（`subscribe`/`
 ストアとビューのどちらか一方には属さず、複数のストア・ビューにまたがる小さな規約やワークフローを実装するモジュール群。
 
 - [js/inserter.js](js/inserter.js): 「出力部へ入れたものは履歴に残る」というアプリ規約の唯一の実装（`Inserter`）。OutputArea への挿入と History への記録をセットで行う。
-- [js/toast.js](js/toast.js): 画面下部のトースト通知。
-- [js/mylistmenu.js](js/mylistmenu.js): 文字を右クリック/長押しした際の「マイリストへ追加/削除」メニューの共通構築（Menu と MyLists をまたぐ）。
+- [js/toast.js](js/toast.js): 取り消しボタンを付けられる通知。
+- [js/mylistmenu.js](js/mylistmenu.js): 文字のメニューと一括追加/削除のメニューの共通構築（登録はどこでも同じチェック式。Menu と MyLists をまたぐ）。
 - [js/artshare.js](js/artshare.js): Unicode Art の共有 URL（`#mode=art&art=...`）の生成と受信処理（UrlState を利用）。
 
 ### 4. 表示層
 
-- [js/board.js](js/board.js)（旧 charboard.js + tileboard.js を統合）: 文字セル/タイルの描画（`renderChars`）と、長押し・右クリック・タップの共通ハンドラ（`bindChars`/`bindTiles`）。符号表以外の各パネルの文字表示はすべてこれを使う。
-- [js/legend.js](js/legend.js): 色分けモードの凡例と、ブロックバー/ブロック選択ポップアップで共有するトグル+凡例ウィジェット。
-- [js/blockheader.js](js/blockheader.js): ブロック名ヘッダー（現在表示中のブロック名、検索、コードポイント入力によるジャンプ）。ブロック一覧 `<li>` の構築ヘルパー（`buildBlockList` 等）は js/blocksidebar.js と共有するためここに置く。
-- [js/blocksidebar.js](js/blocksidebar.js): 右メニュー欄の常設ブロック一覧（「全て」「お気に入り」の2タブ）。旧 blocks.js の3分割のひとつ。
+- [js/board.js](js/board.js)（旧 charboard.js + tileboard.js を統合）: 文字セル/タイルの描画（`renderChars`）と、長押し・右クリック・タップの共通ハンドラ（`bindChars`/`bindTiles`）。文字リスト、作品、パターン工房の表示がこれを使う。
+- [js/legend.js](js/legend.js): 色分けモードの切替と凡例（左ドック）。右ドックの絞り込みも同じ凡例を使う。
+- [js/blockheader.js](js/blockheader.js): 符号表に重なるブロック名ヘッダー（現在のブロックと先頭のコードポイント。押すと右ドックを開く）。ブロック一覧 `<li>` の構築ヘルパー（`buildBlockList` 等）は js/blocksidebar.js と共有するためここに置く。
+- [js/blocksidebar.js](js/blocksidebar.js): 右の移動ドック。ブロック名・コードポイント・文字の検索と、ブロック一覧（「全て」「お気に入り」）。旧 blocks.js の3分割のひとつ。
 - [js/grid.js](js/grid.js): 「符号表」タブの仮想スクロールグリッド。セル描画、長押し/右クリックメニュー、現在位置へのジャンプを担当する。
 - [js/modal.js](js/modal.js): 文字詳細モーダル。名称、分類、UTF-8/UTF-16、前後移動、マイリスト操作を担当する。
 - [js/modal_art.js](js/modal_art.js): Unicode Art の保存作品を編集するモーダル。
 - [js/modal_pattern.js](js/modal_pattern.js): パターン工房のパターン編集モーダル。
-- [js/panel_current.js](js/panel_current.js): 「入力内容」タブのパネル。
-- [js/panel_history.js](js/panel_history.js): 「入力履歴」タブのパネル。
-- [js/panel_mylist.js](js/panel_mylist.js): 「マイリスト」タブのパネル。
+- [js/panel_lists.js](js/panel_lists.js): 「文字リスト」タブのパネル（入力内容・入力履歴・マイリストをチップで切り替える）。
 - [js/panel_art.js](js/panel_art.js): 「Unicode Art」タブのパネル（作品/パターン工房のサブタブ切り替えを含む）。
 - [js/panel_pattern.js](js/panel_pattern.js): パターン工房のタイル表示・編集導線（panel_art.js から呼ばれる）。
 - [js/panel_convert.js](js/panel_convert.js): 「文字変換」タブのパネル。
-- [js/outputbar.js](js/outputbar.js): 出力欄上部のツールバー（コピー・Undo/Redo・マイリスト追加など）。
-- [js/tabs.js](js/tabs.js): メインタブ（符号表/入力内容/入力履歴/マイリスト/Unicode Art/文字変換）の切り替えと URL 同期。
-- [js/displaysettings.js](js/displaysettings.js): フォント/テーマ/マイリストハイライトのトグル UI 初期化。
-- [js/mobilelayout.js](js/mobilelayout.js): モバイル幅での左右メニューのスライドイン開閉。
-- [js/menu.js](js/menu.js): 共有コンテキストメニュー。
+- [js/outputbar.js](js/outputbar.js): 出力部の操作（Undo/Redo・一括登録・全削除と、コピー・貼り付け・カーソル・1字削除）。
+- [js/tabs.js](js/tabs.js): メインタブ（符号表/文字リスト/Unicode Art/文字変換）の切り替えと URL 同期。以前の `mode` 値も受け付ける。
+- [js/displaysettings.js](js/displaysettings.js): 左ドックのフォント/テーマ/表示スイッチと、セグメントのレンズ。
+- [js/mobilelayout.js](js/mobilelayout.js): 左右ドックの引き出し開閉（幅 1100px 以上は常設）。
+- [js/menu.js](js/menu.js): 共有コンテキストメニュー（見出し、チェック項目、2 回押しの削除項目）。
 
 ### 5. 接続層
 
-- [js/app.js](js/app.js): 各ストア・各コンポーネントの生成と結線のみを行うエントリーポイント（229行。旧 app.js は1108行あり、描画処理やイベント配線の多くを上記の各ファイルへ移した）。
+- [js/app.js](js/app.js): 各ストア・各コンポーネントの生成と結線のみを行うエントリーポイント（旧 app.js は1108行あり、描画処理やイベント配線の多くを上記の各ファイルへ移した）。
 - [index.html](index.html): UI の骨格と script 読み込み順の定義。
 
 ### 6. 機能名の整理
@@ -336,6 +351,6 @@ localStorage への永続化を持つか、購読可能な状態（`subscribe`/`
 - 入力欄のコードポイントは `cp`、コードポイント配列は `list`、ブロックは `block`、グループは `group` を使う
 - 「現在表示中」を表すものは `current`、「上端に来ている位置」は `top`、「詳細表示」は `modal` に寄せる
 - DOM 生成と副作用は各コンポーネント内に閉じ、`app.js` は結線だけにする
-- 各タブのパネルは `panel_*.js`、モーダルは `modal_*.js` の接頭辞で揃え、パネルの再描画エントリポイントは引数の有無に関わらず `render()` に統一する（例: `panel_mylist.js` の `render()` は引数なし、`panel_current.js` の `render(text)` は出力文字列を受け取る）
+- 各タブのパネルは `panel_*.js`、モーダルは `modal_*.js` の接頭辞で揃え、一覧の再描画は `render*()` に寄せる
 
 この整理を基準にすると、今後の追加は「どの層の責務か」を先に決めてから実装しやすい。

@@ -1,6 +1,6 @@
-// Color-mode legend: swatch labels for whichever color-coding mode is
-// active, plus the self-contained widget (toggle + matching legend) shared
-// by the block bar and the block picker popup.
+// Color-mode legend: swatch labels for whichever color-coding mode is active,
+// plus the self-contained widget (mode buttons + matching legend) in the left
+// sidebar. The move sidebar reuses legendHtmlFor for its filter chips.
 
 (function () {
 
@@ -12,6 +12,7 @@ function legendHtmlFor(mode) {
   if (mode === 'none') {
     return '<span class="legend-item legend-none">色分けなし（No coloring）</span>';
   }
+  if (mode === 'ios') return window.App.PuaEnv.legendHtml();
   if (mode === 'age') {
     // Version name + year range are already combined into one string (e.g.
     // "v1.x(1991-1993)") -- a single label, not a ja/en pair, so it fits on
@@ -46,6 +47,7 @@ class Legend {
         <button type="button" class="colormode-opt" data-colormode="none">なし</button>
         <button type="button" class="colormode-opt" data-colormode="category">種類</button>
         <button type="button" class="colormode-opt" data-colormode="age">追加時期</button>
+        <button type="button" class="colormode-opt" data-colormode="ios" title="私用領域が iOS の Discord / X で表示されるか">iOS表示</button>
       </div>
       <div class="legend-items">${legendHtmlFor(mode)}</div>`;
     for (const btn of this.root.querySelectorAll('.colormode-opt')) {

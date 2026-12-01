@@ -1,43 +1,80 @@
-/* attribute-color legend shown above the palette. Grid (not flex) with an
-   explicit auto-width right column, so the toggle always stays on the same
-   row as the legend instead of wrapping below it when the legend is long. */
-.block-legend {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 16px 24px;
-  margin: 0 8px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
+/* color mode + legend */
+.colormode-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
-/* same legend, always visible in the middle of the left menu zone */
-.attr-legend {
+.colormode-label {
+  flex-basis: 100%;
+  margin-bottom: 4px;
+}
+
+.colormode-opt {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--fill-1);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.colormode-opt.active {
+  background: var(--solid);
+  color: var(--solid-ink);
+}
+
+.legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: .68rem;
+}
+
+.legend-label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.legend-label .legend-en {
+  font-size: .58rem;
+}
+
+.legend-en {
+  font-size: .64rem;
+  opacity: .75;
+}
+
+.legend-static,
+.legend-none {
+  flex-basis: 100%;
+}
+
+.legend-static .legend-label {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.swatch {
+  display: inline-block;
   flex: none;
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 16px 28px;
-  padding: 6px clamp(10px, 3vw, 20px);
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--grp-color, var(--muted));
 }
-
-/* the left menu zone is a narrow column, not a wide bar -- stack the
-   legend above the toggle instead of side-by-side, and drop the divider
-   that made sense between side-by-side columns */
-.menu-left .attr-legend {
-  grid-template-columns: 1fr;
-  gap: 8px;
-  border-bottom: none;
-}
-
-.menu-left .colormode-toggle {
-  border-left: none;
-  padding-left: 0;
-  padding-top: 6px;
-}
-

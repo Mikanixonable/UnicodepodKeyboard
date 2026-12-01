@@ -335,12 +335,24 @@ class OutputArea {
     this.updateFakeCaret();
   }
 
+  // Includes typing that has not been committed to the history yet.
+  get canUndo() {
+    const top = this.history && this.history[this.hi];
+    return !!top && (this.hi > 0 || top.value !== this.ta.value);
+  }
+
+  get canRedo() {
+    const top = this.history && this.history[this.hi];
+    return !!top && top.value === this.ta.value && this.hi < this.history.length - 1;
+  }
+
   undo() {
     this.commit();
     if (this.hi > 0) this.restore(this.history[--this.hi]);
   }
 
   redo() {
+    this.commit();
     if (this.hi < this.history.length - 1) this.restore(this.history[++this.hi]);
   }
 

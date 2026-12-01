@@ -2,16 +2,13 @@
 
 const D = window.App.Data;
 const { openMenu } = window.App.Menu;
+const { markHtml } = window.App.Grid;
 const { escapeHtml, bindLongPressMenu } = window.App.Util;
 
-// Render a list of codepoints as a clickable keyboard (mylist / history).
-// `highlight` controls the fav-star box-shadow (see .cell.fav): callers
-// showing a mylist's own contents (お気に入り or another マイリスト) pass
-// false, since every item there is trivially "favorited" by definition and
-// highlighting all of them is just noise -- only 符号表/入力内容/入力履歴
-// respect the actual お気に入り強調 setting.
-function renderChars(el, list, opts) {
-  const { mylists, colorMode, emptyHtml, highlight = true } = opts;
+// Render a list of codepoints as a clickable keyboard (the 文字リスト tab):
+// the same cells as the 符号表 table. List marks and code points are shown or
+// hidden by body classes, so those switches need no re-render.
+function renderChars(el, list, { mylists, colorMode, emptyHtml }) {
   if (!list.length) {
     el.innerHTML = `<p class="fav-empty">${emptyHtml}</p>`;
     return;
@@ -22,40 +19,41 @@ function renderChars(el, list, opts) {
   for (const cp of list) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'cell' + (highlight && mylists.has(cp) ? ' fav' : '');
+    b.className = 'cell';
     b.dataset.cp = cp;
     b.dataset.group = D.groupForMode(mode, cp) || '';
-    b.dataset.badge = mylists.activeList.icon;
-    b.style.setProperty('--list-badge-color', mylists.activeList.icon === '★' ? 'var(--fav)' : 'var(--accent)');
     const controlAbbr = D.controlAbbr(cp);
     if (controlAbbr) b.classList.add('control');
-    b.innerHTML = `<span class="glyph">${controlAbbr || escapeHtml(D.glyphFor(cp))}</span><span class="cp">U+${D.hex(cp)}</span>`;
+    else if (D.isBlankGlyph(cp)) b.classList.add('blank');
+    b.innerHTML =
+      `<span class="glyph">${controlAbbr || escapeHtml(D.glyphFor(cp))}</span>` +
+      `<span class="cp">${D.hex(cp)}</span>` +
+      markHtml(mylists, cp);
     wrap.appendChild(b);
   }
   el.replaceChildren(wrap);
 }
 
 // Shared long-press-vs-tap wiring: resolve the tapped/long-pressed element to
-// a payload (a codepoint, or an arbitrary id), then dispatch to onTap or a
-// context menu built from menuItems.
-function bindBoard(root, resolve, onTap, menuItems) {
-  bindLongPressMenu(root, {
-    resolve,
-    onTap: onTap,
-    onMenu: (payload, x, y) => openMenu(x, y, menuItems(payload, x, y)),
-  });
+// a payload (a codepoint, or an arbitrary id), then dispatch to onTap or
+// onMenu.
+function bindBoard(root, resolve, onTap, onMenu) {
+  bindLongPressMenu(root, { resolve, onTap, onMenu, suppressOnCancel: true });
 }
 
-// Wire tap-to-insert + long-press/right-click menu on a char keyboard.
-function bindChars(root, onTap, menuItems) {
-  bindBoard(root, (t) => { const b = t.closest('.cell[data-cp]'); return b ? Number(b.dataset.cp) : null; }, onTap, menuItems);
+// Tap-to-insert + long-press/right-click on a char keyboard.
+// onMenu(cp, x, y, cellElement) opens the menu.
+function bindChars(root, onTap, onMenu) {
+  const resolve = (t) => { const b = t.closest('.cell[data-cp]'); return b ? Number(b.dataset.cp) : null; };
+  bindBoard(root, resolve, onTap,
+    (cp, x, y) => onMenu(cp, x, y, root.querySelector(`.cell[data-cp="${cp}"]`)));
 }
 
-// Same long-press-vs-tap pattern as bindChars, keyed by an arbitrary
-// data attribute instead of data-cp -- shared by the Unicode Art tiles
-// (data-art-id) and the パターン工房 tiles (data-pattern-id).
+// The same for tiles keyed by an arbitrary data attribute -- shared by the
+// Unicode Art tiles (data-art-id) and the パターン工房 tiles (data-pattern-id).
 function bindTiles(root, selector, dataKey, activate, menuItems) {
-  bindBoard(root, (t) => { const el = t.closest(selector); return el ? el.dataset[dataKey] : null; }, activate, menuItems);
+  const resolve = (t) => { const el = t.closest(selector); return el ? el.dataset[dataKey] : null; };
+  bindBoard(root, resolve, activate, (id, x, y) => openMenu(x, y, menuItems(id, x, y)));
 }
 
 window.App = window.App || {};

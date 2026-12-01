@@ -349,6 +349,16 @@ class ArtPatterns {
     return copy;
   }
 
+  // Puts a previously removed pattern back at its old position (undo).
+  insert(item, index = this.state.items.length) {
+    if (!item || this.find(item.id)) return false;
+    const copy = normalizeItem(item);
+    this.state.items.splice(Math.max(0, Math.min(index, this.state.items.length)), 0, copy);
+    this.save();
+    this.emit();
+    return true;
+  }
+
   remove(id) {
     const before = this.state.items.length;
     this.state.items = this.state.items.filter((p) => p.id !== id);

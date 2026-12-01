@@ -12,7 +12,7 @@
        (see sw.js's guarded registration below -- file:// just skips all of
        this, since browsers refuse service workers there anyway). -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1fb39a">
+  <meta name="theme-color" content="#161618">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Unicodepod">
@@ -22,7 +22,6 @@
   <link rel="stylesheet" href="css/output.css">
   <link rel="stylesheet" href="css/inputarea.css">
   <link rel="stylesheet" href="css/blockheader.css">
-  <link rel="stylesheet" href="css/blockpopup.css">
   <link rel="stylesheet" href="css/legend.css">
   <link rel="stylesheet" href="css/blocksidebar.css">
   <link rel="stylesheet" href="css/grid.css">
@@ -34,72 +33,104 @@
   <link rel="stylesheet" href="css/toast.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/motion.css">
-  <!-- @font-face rules for bundled rare-script fonts (fonts/*.woff2); each
-       has a unicode-range so the browser only downloads it when the "拡張"
-       font mode is active AND a matching glyph is actually rendered. -->
+  <!-- @font-face rules for bundled rare-script fonts (fonts/*.woff2). Their
+       "Bundled ..." family names appear only in the "拡張" stack, and each
+       has a unicode-range, so a file is downloaded only when that mode
+       renders a matching glyph. -->
   <link rel="stylesheet" href="css/fonts-extended.css">
+  <!-- bundled PUA fallbacks, used by the "拡張" stack only (licenses in
+       fonts/README.md) -->
+  <link rel="stylesheet" href="css/fonts-pua.css">
   <!-- apply the saved glyph font before first paint to avoid a flash -->
   <script>try { var f = localStorage.getItem('unicode-app:font:v1'); document.documentElement.dataset.font = f || 'extended'; } catch (e) { }</script>
   <!-- apply the saved light/dark theme before first paint to avoid a flash;
        absent = follow the OS (see the prefers-color-scheme media query in
-       css/styles.css) -->
+       css/base.css) -->
   <script>try { var t = localStorage.getItem('unicode-app:theme:v1'); if (t) document.documentElement.dataset.theme = t; } catch (e) { }</script>
 </head>
 
 <body>
   <div id="loading" class="loading">読み込み中…</div>
 
-  <!-- モバイル用トップバー（狭い画面でのみ表示。左右メニューをドロワーで開く） -->
-  <div class="mobile-bar">
-    <div class="mobile-bar-side mobile-bar-side-left">
-      <button type="button" id="menu-left-toggle" class="mobile-bar-btn" aria-label="設定メニューを開く">☰</button>
-      <button type="button" id="mobile-undo-redo-btn" class="mobile-bar-btn" aria-label="元に戻す/やり直す">↺</button>
-    </div>
-    <div class="mobile-bar-center">
-      <div class="mobile-brand">
-        <span class="mobile-brand-icon" aria-hidden="true">U</span>
-        <span class="mobile-brand-title">Unicodepod Keyboard</span>
-      </div>
-      <span id="mobile-bar-count-slot" class="mobile-bar-count-slot"></span>
-    </div>
-    <div class="mobile-bar-side mobile-bar-side-right">
-      <button type="button" id="mobile-mylist-btn" class="mobile-bar-btn" aria-label="出力欄の全文字をマイリストへ追加/削除">★</button>
-      <button type="button" id="menu-right-toggle" class="mobile-bar-btn" aria-label="ブロック選択を開く">▦</button>
-    </div>
-  </div>
+  <!-- 左右サイドバーの背景（狭い画面で開いている間だけ表示） -->
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
 
+  <!-- アイコンは1か所にまとめた SVG スプライト（<use> で参照。file:// でも動く） -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M15 5.5A2 2 0 0 0 13 4H7a3 3 0 0 0-3 3v6a2 2 0 0 0 1.5 2"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H7.5A2.5 2.5 0 0 0 5 7.5v11A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.500v-11A2.5 2.5 0 0 0 16.500 5H15"/><rect x="9" y="3" width="6" height="4" rx="1.500"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol id="i-del" viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M11.500 9.500l5 5m0-5l-5 5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M16 5l4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.300 5.900.9-4.250 4.100 1 5.800L12 16.900l-5.250 2.700 1-5.800L3.500 9.700l5.900-.9z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4.500 4.500L19 7"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+    <symbol id="i-art" viewBox="0 0 24 24"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"/><path d="M18.500 16v5M16 18.500h5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.500c-5 0-8.500 3.800-8.500 8.500s3.800 8.500 8.500 8.500c2 0 2-1.500 1.500-2.500s0-2.500 1.700-2.500H18c1.700 0 2.500-1.300 2.500-3.200 0-5-3.800-8.800-8.500-8.800z"/><path d="M8 12h.01M10 8h.01M15 8.500h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/></symbol>
+    <symbol id="i-blocks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/></symbol>
+    <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v13M6 11l6 6 6-6M5 21h14"/></symbol>
+    <symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 8h13M13.5 4.5L17 8l-3.5 3.5"/><path d="M20 16H7M10.5 12.5L7 16l3.5 3.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M12 12h.01" stroke-width="3"/></symbol>
+  </svg>
+
   <div class="page">
-    <!-- 左メニューゾーン -->
-    <aside class="menu-zone menu-left">
-      <button type="button" class="drawer-close" data-drawer="left" aria-label="閉じる">×</button>
-      <span class="drawer-title">表示</span>
-      <header class="site-header">
-        <span class="site-icon" aria-hidden="true">U</span>
-        <h1 class="site-title">Unicodepod Keyboard</h1>
-      </header>
+    <!-- 左サイドバー: 表示 -->
+    <aside class="menu-zone menu-left" aria-label="表示">
+      <div class="drawer-head">
+        <span class="drawer-title">表示</span>
+        <button type="button" class="drawer-close icon-btn sm" data-drawer="left" title="閉じる" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
       <main class="menu-left-main">
-        <div class="theme-toggle" role="group" aria-label="配色テーマ">
-          <span class="font-label">テーマ</span>
-          <button type="button" class="theme-opt" data-theme-opt="dark"><span class="theme-opt-icon" aria-hidden="true">🌙</span>ダーク</button>
-          <button type="button" class="theme-opt" data-theme-opt="light"><span class="theme-opt-icon" aria-hidden="true">☀️</span>ライト</button>
+        <div class="module switch-list">
+          <button type="button" id="code-toggle" class="switch-row" role="switch" aria-checked="false">コードポイント<span class="switch" aria-hidden="true"></span></button>
+          <button type="button" id="mark-toggle" class="switch-row" role="switch" aria-checked="true">リスト印<span class="switch" aria-hidden="true"></span></button>
         </div>
-        <div class="font-toggle" role="group" aria-label="表示フォント">
-          <span class="font-label">フォント</span>
-          <button type="button" class="font-opt" data-font="system">システム</button>
-          <button type="button" class="font-opt" data-font="noto">Noto</button>
-          <button type="button" class="font-opt" data-font="extended"
-            title="西夏文字・変体仮名など、希少スクリプト用フォントを同梱(約6MB)">拡張</button>
+        <div class="module">
+          <span class="module-label">テーマ</span>
+          <div class="theme-toggle seg" role="group" aria-label="配色テーマ">
+            <button type="button" class="theme-opt" data-theme-opt="auto">自動</button>
+            <button type="button" class="theme-opt" data-theme-opt="dark">ダーク</button>
+            <button type="button" class="theme-opt" data-theme-opt="light">ライト</button>
+          </div>
         </div>
-        <div class="fav-highlight-toggle" role="group" aria-label="お気に入りハイライト">
-          <span class="font-label">お気に入り強調</span>
-          <button type="button" class="fav-highlight-opt" data-fav-highlight="off">OFF</button>
-          <button type="button" class="fav-highlight-opt" data-fav-highlight="on">ON</button>
+        <div class="module">
+          <span class="module-label">フォント</span>
+          <div class="font-toggle seg" role="group" aria-label="表示フォント">
+            <button type="button" class="font-opt" data-font="system">システム</button>
+            <button type="button" class="font-opt" data-font="noto">Noto</button>
+            <button type="button" class="font-opt" data-font="extended"
+              title="西夏文字・変体仮名など希少スクリプトと私用領域の同梱フォントを使う">拡張</button>
+          </div>
         </div>
-        <div id="attr-legend" class="attr-legend"></div>
+        <div class="module">
+          <div id="attr-legend" class="attr-legend"></div>
+        </div>
       </main>
       <div id="meta-description" class="meta-description">
         <a href="https://x.com/Unicode_pod">bot (X)</a><a href="https://github.com/Mikanixonable/UnicodepodKeyboard">コード (GitHub)</a>
+      </div>
+      <div class="font-credits">
+        同梱フォント: <a href="https://fonts.google.com/noto" target="_blank" rel="noopener">Noto</a> ・
+        <a href="https://catrinity-font.de" target="_blank" rel="noopener">Catrinity</a> / <a href="https://www.kreativekorp.com/software/fonts/ksquare/" target="_blank" rel="noopener">Kreative Square</a> のサブセット（<a href="https://openfontlicense.org" target="_blank" rel="noopener">OFL</a>）・
+        <a href="https://fontawesome.com" target="_blank" rel="noopener">Font Awesome Free</a> by Fonticons, Inc.（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）
       </div>
 
 
@@ -107,142 +138,132 @@
 
     <!-- 中央コンテンツゾーン -->
     <div class="content-zone">
+      <!-- 上部バー: 左右のボタンは、その側から出るサイドバーを開く -->
+      <div class="top-bar">
+        <button type="button" id="menu-left-toggle" class="icon-btn opener" title="表示の設定を開く" aria-label="表示の設定を開く"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></button>
+        <span id="count" class="count"></span>
+        <button type="button" id="menu-right-toggle" class="icon-btn opener" title="移動と検索を開く" aria-label="移動と検索を開く"><svg class="icon" aria-hidden="true"><use href="#i-blocks"/></svg></button>
+      </div>
+
       <!-- 出力部 -->
       <section class="output-area" aria-label="出力部">
-        <button type="button" id="clear-btn" class="clear-circle-btn" title="全削除">×</button>
-        <div class="ta-wrap">
-          <textarea id="output" rows="8" placeholder="出力部" spellcheck="false" autocapitalize="off"
-            autocomplete="off"></textarea>
-        </div>
-        <div class="output-bar">
-          <div class="btn-group">
-            <button type="button" id="copy-btn" class="btn" title="コピー"><span class="btn-icon">⧉</span><span class="btn-label">コピー</span></button>
-            <button type="button" id="paste-btn" class="btn" title="貼付け"><span class="btn-icon">⧈</span><span class="btn-label">貼付け</span></button>
-            <button type="button" id="caret-left-btn" class="btn" title="カーソルを左へ">←</button>
-            <button type="button" id="caret-right-btn" class="btn" title="カーソルを右へ">→</button>
-            <button type="button" id="caret-up-btn" class="btn" title="カーソルを上へ">↑</button>
-            <button type="button" id="caret-down-btn" class="btn" title="カーソルを下へ">↓</button>
-            <button type="button" id="del-btn" class="btn" title="1字削除">⌫</button>
-            <button type="button" id="undo-btn" class="btn" title="元に戻す">↶</button>
-            <button type="button" id="redo-btn" class="btn" title="やり直す">↷</button>
-            <button type="button" id="output-add-mylist-btn" class="btn" title="出力欄の全文字をマイリストへ追加"><span class="btn-icon">★＋</span><span class="btn-label">全て追加</span></button>
-            <button type="button" id="output-remove-mylist-btn" class="btn" title="出力欄の全文字をマイリストから削除"><span class="btn-icon">★－</span><span class="btn-label">全て削除</span></button>
+        <div class="out-box">
+          <div class="ta-wrap">
+            <textarea id="output" rows="4" placeholder="出力部" spellcheck="false" autocapitalize="off"
+              autocomplete="off"></textarea>
           </div>
-          <span id="count" class="count"></span>
+          <div class="out-foot">
+            <button type="button" id="undo-btn" class="icon-btn sm" title="元に戻す" aria-label="元に戻す"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+            <button type="button" id="redo-btn" class="icon-btn sm" title="やり直す" aria-label="やり直す"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
+            <span class="spacer"></span>
+            <button type="button" id="output-add-mylist-btn" class="icon-btn sm" title="出力欄の全文字をマイリストへ追加" aria-label="出力欄の全文字をマイリストへ追加"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span class="icon-sign" aria-hidden="true">+</span></button>
+            <button type="button" id="output-remove-mylist-btn" class="icon-btn sm" title="出力欄の全文字をマイリストから削除" aria-label="出力欄の全文字をマイリストから削除"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span class="icon-sign" aria-hidden="true">−</span></button>
+            <button type="button" id="clear-btn" class="icon-btn sm" title="全削除" aria-label="全削除"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </div>
+        <div class="key-row">
+          <button type="button" id="copy-btn" class="capsule" title="コピー"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>コピー</span></button>
+          <button type="button" id="paste-btn" class="capsule" title="貼付け"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg><span>貼付け</span></button>
+          <span class="spacer"></span>
+          <div class="caret-pad" role="group" aria-label="カーソル移動">
+            <button type="button" id="caret-left-btn" class="pad-key" title="カーソルを左へ" aria-label="カーソルを左へ"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+            <button type="button" id="caret-up-btn" class="pad-key" title="カーソルを上へ" aria-label="カーソルを上へ"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+            <button type="button" id="caret-down-btn" class="pad-key" title="カーソルを下へ" aria-label="カーソルを下へ"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button type="button" id="caret-right-btn" class="pad-key" title="カーソルを右へ" aria-label="カーソルを右へ"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+          </div>
+          <button type="button" id="del-btn" class="icon-btn" title="1字削除" aria-label="1字削除"><svg class="icon" aria-hidden="true"><use href="#i-del"/></svg></button>
         </div>
       </section>
 
       <!-- 入力部 -->
       <section class="input-area" aria-label="入力部">
-        <div class="mode-tabs" role="tablist">
-          <button type="button" class="mode-tab active" data-mode="all" role="tab">符号表</button>
-          <button type="button" class="mode-tab" data-mode="current" role="tab">入力内容</button>
-          <button type="button" class="mode-tab" data-mode="history" role="tab">入力履歴</button>
-          <button type="button" class="mode-tab" data-mode="fav" role="tab">マイリスト</button>
-          <button type="button" class="mode-tab" data-mode="art" role="tab">Unicode Art</button>
-          <button type="button" class="mode-tab" data-mode="convert" role="tab">文字変換</button>
-        </div>
-
-        <div id="panel-all" class="panel">
-          <div id="block-header" class="block-header"></div>
-          <div id="grid" class="grid"></div>
-        </div>
-
-        <div id="panel-current" class="panel" hidden>
-          <div class="board-bar">
-            <span class="board-hint">現在、出力欄で使われている文字（出現順）</span>
+        <div class="mode-tabs">
+          <div class="tab-bar seg" role="tablist">
+            <button type="button" class="mode-tab active" data-mode="all" role="tab" title="符号表" aria-label="符号表"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg><span>符号表</span></button>
+            <button type="button" class="mode-tab" data-mode="lists" role="tab" title="文字リスト" aria-label="文字リスト"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span>文字リスト</span></button>
+            <button type="button" class="mode-tab" data-mode="art" role="tab" title="Unicode Art" aria-label="Unicode Art"><svg class="icon" aria-hidden="true"><use href="#i-art"/></svg><span>Unicode Art</span></button>
+            <button type="button" class="mode-tab" data-mode="convert" role="tab" title="文字変換" aria-label="文字変換"><svg class="icon" aria-hidden="true"><use href="#i-convert"/></svg><span>文字変換</span></button>
           </div>
-          <div id="current-board" class="fav-board"></div>
         </div>
 
-        <div id="panel-history" class="panel" hidden>
-          <div class="board-bar">
-            <span class="board-hint">最近入力した文字（新しい順）</span>
-            <button type="button" id="clear-history" class="btn small">履歴をクリア</button>
+        <div class="panels">
+          <div id="panel-all" class="panel">
+            <div id="block-header" class="block-header"></div>
+            <div id="grid" class="grid"></div>
           </div>
-          <div id="history-board" class="fav-board"></div>
-        </div>
 
-        <div id="panel-fav" class="panel" hidden>
-          <div class="mylist-toolbar">
-            <label class="mylist-picker">
-              <select id="mylist-select" class="mylist-select"></select>
-            </label>
-            <div class="mylist-actions">
-              <button type="button" id="mylist-add" class="btn small">＋ 作成</button>
-              <button type="button" id="mylist-rename" class="btn small">名前変更</button>
-              <button type="button" id="mylist-delete" class="btn small danger">削除</button>
+          <div id="panel-lists" class="panel" hidden>
+            <div class="tool-row">
+              <div id="list-chips" class="chips" role="tablist" aria-label="リストの切替"></div>
+              <button type="button" id="mylist-add" class="icon-btn sm filled" title="マイリストを作成" aria-label="マイリストを作成"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <button type="button" id="mylist-more" class="icon-btn sm filled" title="このリストの操作" aria-label="このリストの操作"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
             </div>
+            <div id="list-board" class="fav-board"></div>
           </div>
-          <div class="mylist-status">
-            <span id="mylist-status"></span>
-          </div>
-          <div id="fav-board" class="fav-board"></div>
-        </div>
 
-        <div id="panel-art" class="panel" hidden>
-          <div class="art-subtabs" role="tablist">
-            <button type="button" class="art-subtab active" data-artview="works" role="tab">作品</button>
-            <button type="button" class="art-subtab" data-artview="patterns" role="tab">パターン工房</button>
-          </div>
-          <div id="art-works-view" class="art-subview">
-            <div class="board-bar">
-              <div class="mylist-picker">
-                <select id="art-view-select" class="mylist-select"></select>
-                <button type="button" id="art-mylist-add" class="btn small">＋ 作成</button>
-                <button type="button" id="art-mylist-rename" class="btn small">名前変更</button>
-                <button type="button" id="art-mylist-delete" class="btn small danger">削除</button>
-                <button type="button" id="art-mylist-menu-btn" class="btn small">マイリスト操作</button>
+          <div id="panel-art" class="panel" hidden>
+            <div class="tool-row">
+              <div class="art-subtabs seg" role="tablist">
+                <button type="button" class="art-subtab active" data-artview="works" role="tab">作品</button>
+                <button type="button" class="art-subtab" data-artview="patterns" role="tab">パターン工房</button>
               </div>
-              <button type="button" id="save-art-btn" class="btn small">＋ 出力部を保存</button>
             </div>
-            <div id="art-board" class="art-board"></div>
-          </div>
-          <div id="art-patterns-view" class="art-subview" hidden>
-            <div class="board-bar">
-              <span class="board-hint">パターン: タップで展開して挿入 ／ 技: タップで出力部に適用</span>
-              <button type="button" id="pattern-add-btn" class="btn small">＋ 作成</button>
+            <div id="art-works-view" class="art-subview">
+              <div class="tool-row">
+                <div id="art-view-chips" class="chips" role="tablist" aria-label="作品のリストの切替"></div>
+                <button type="button" id="art-mylist-add" class="icon-btn sm filled" title="作品のマイリストを作成" aria-label="作品のマイリストを作成"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                <button type="button" id="art-mylist-more" class="icon-btn sm filled" title="このリストの操作" aria-label="このリストの操作"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                <button type="button" id="save-art-btn" class="capsule sm filled" title="出力部を作品に保存"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>保存</span></button>
+              </div>
+              <div id="art-board" class="art-board"></div>
             </div>
-            <div id="pattern-board" class="pattern-board"></div>
+            <div id="art-patterns-view" class="art-subview" hidden>
+              <div class="tool-row">
+                <span class="board-hint">タップで展開して挿入／技は出力部に適用</span>
+                <button type="button" id="pattern-add-btn" class="capsule sm filled"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>作成</span></button>
+              </div>
+              <div id="pattern-board" class="pattern-board"></div>
+            </div>
           </div>
-        </div>
 
-        <div id="panel-convert" class="panel" hidden>
-          <div class="board-bar">
-            <span class="board-hint">文字列に含まれる文字を、別のスタイルの文字に変換します。</span>
-          </div>
-          <div class="convert-form">
-            <label class="pattern-field">
-              <span class="pattern-field-label">変換前</span>
-              <textarea id="convert-input" class="art-edit-textarea" rows="4" spellcheck="false"
-                placeholder="変換したい文字列を入力してください"></textarea>
-            </label>
-            <div class="pattern-mode-row">
-              <span class="pattern-field-label">スタイル</span>
-              <button type="button" id="convert-style-btn" class="convert-style-btn"></button>
+          <div id="panel-convert" class="panel" hidden>
+            <div class="tool-row">
+              <span class="board-hint">文字列に含まれる文字を、別のスタイルの文字に変換します。</span>
             </div>
-            <div class="art-edit-actions">
-              <button type="button" id="convert-run-btn" class="btn primary">変換</button>
-            </div>
-            <label class="pattern-field">
-              <span class="pattern-field-label">変換後</span>
-              <textarea id="convert-output" class="art-edit-textarea" rows="4" spellcheck="false"
-                readonly placeholder="「変換」を押すとここに表示されます"></textarea>
-            </label>
-            <div class="art-edit-actions">
-              <button type="button" id="convert-copy-btn" class="btn">コピー</button>
-              <button type="button" id="convert-insert-btn" class="btn primary">出力部へ挿入</button>
+            <div class="convert-form">
+              <label class="pattern-field">
+                <span class="pattern-field-label">変換前</span>
+                <textarea id="convert-input" class="art-edit-textarea" rows="4" spellcheck="false"
+                  placeholder="変換したい文字列を入力してください"></textarea>
+              </label>
+              <div class="pattern-mode-row">
+                <span class="pattern-field-label">スタイル</span>
+                <button type="button" id="convert-style-btn" class="convert-style-btn"></button>
+              </div>
+              <div class="art-edit-actions">
+                <button type="button" id="convert-run-btn" class="btn primary">変換</button>
+              </div>
+              <label class="pattern-field">
+                <span class="pattern-field-label">変換後</span>
+                <textarea id="convert-output" class="art-edit-textarea" rows="4" spellcheck="false"
+                  readonly placeholder="「変換」を押すとここに表示されます"></textarea>
+              </label>
+              <div class="art-edit-actions">
+                <button type="button" id="convert-copy-btn" class="btn">コピー</button>
+                <button type="button" id="convert-insert-btn" class="btn primary">出力部へ挿入</button>
+              </div>
             </div>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- 右メニューゾーン -->
-    <aside class="menu-zone menu-right">
-      <button type="button" class="drawer-close" data-drawer="right" aria-label="閉じる">×</button>
-      <span class="drawer-title">移動</span>
-      <div id="jump-form-slot" class="jump-form-slot"></div>
+    <!-- 右サイドバー: 移動と検索 -->
+    <aside class="menu-zone menu-right" aria-label="移動と検索">
+      <div class="drawer-head">
+        <span class="drawer-title">移動と検索</span>
+        <button type="button" class="drawer-close icon-btn sm" data-drawer="right" title="閉じる" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
       <div id="block-sidebar" class="block-sidebar"></div>
     </aside>
   </div>
@@ -255,7 +276,7 @@
     <div class="modal-backdrop"></div>
     <div class="modal-box" role="dialog" aria-modal="true" aria-label="作品を編集">
       <div class="modal-close-anchor">
-        <button type="button" id="art-edit-close" class="modal-close" aria-label="閉じる">✕</button>
+        <button type="button" id="art-edit-close" class="modal-close icon-btn sm filled" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <h2 class="art-edit-title">作品を編集</h2>
       <textarea id="art-edit-textarea" class="art-edit-textarea" rows="6" spellcheck="false"></textarea>
@@ -270,7 +291,7 @@
     <div class="modal-backdrop"></div>
     <div class="modal-box" role="dialog" aria-modal="true" aria-label="パターンを編集">
       <div class="modal-close-anchor">
-        <button type="button" id="pattern-edit-close" class="modal-close" aria-label="閉じる">✕</button>
+        <button type="button" id="pattern-edit-close" class="modal-close icon-btn sm filled" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <h2 class="art-edit-title" id="pattern-edit-heading">パターンを編集</h2>
       <label class="pattern-field">
@@ -293,7 +314,7 @@
           <span class="pattern-field-label">プレビュー</span>
           <input id="pattern-preview-sample" class="pattern-preview-sample" value="あいう" spellcheck="false"
             autocomplete="off" aria-label="技を試す文字列">
-          <button type="button" id="pattern-reroll-btn" class="btn small">🎲 再抽選</button>
+          <button type="button" id="pattern-reroll-btn" class="capsule sm filled"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg><span>再抽選</span></button>
         </div>
         <div id="pattern-preview-out" class="pattern-preview-out"></div>
       </div>
@@ -320,14 +341,14 @@
     <div class="modal-backdrop"></div>
     <div class="modal-box convert-style-box" role="dialog" aria-modal="true" aria-label="変換スタイルを選択">
       <div class="modal-close-anchor">
-        <button type="button" id="convert-style-modal-close" class="modal-close" aria-label="閉じる">✕</button>
+        <button type="button" id="convert-style-modal-close" class="modal-close icon-btn sm filled" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <h2 class="art-edit-title">変換スタイルを選択</h2>
       <div id="convert-style-groups" class="convert-style-groups"></div>
     </div>
   </div>
 
-  <!-- コピー通知 -->
+  <!-- 通知（取り消しボタン付きになることがある） -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- 基盤ユーティリティ: 他の全スクリプトの前提。util.js は window.App.Util を
@@ -343,10 +364,14 @@
   <script src="data/categories.js" defer></script>
   <script src="data/age.js" defer></script>
   <script src="data/block_names_ja.js" defer></script>
+  <script src="data/pua_fonts.js" defer></script>
+  <script src="data/pua_env.js" defer></script>
+  <script src="data/pua_ios.js" defer></script>
 
   <!-- データ層: window.UNICODE_* グローバル（上記）を読み込んで
        window.App.Data を組み立てる。以降の全部品がこれを参照する。 -->
   <script src="js/data.js" defer></script>
+  <script src="js/puaenv.js" defer></script>
 
   <!-- 横断サービス: 複数のパネル/部品から使われる薄いサービス層。
        window.App.Util / window.App.Data の後、状態層より前に置く。 -->
@@ -389,9 +414,7 @@
   <script src="js/modal_pattern.js" defer></script>
   <script src="js/panel_pattern.js" defer></script>
   <script src="js/panel_convert.js" defer></script>
-  <script src="js/panel_current.js" defer></script>
-  <script src="js/panel_history.js" defer></script>
-  <script src="js/panel_mylist.js" defer></script>
+  <script src="js/panel_lists.js" defer></script>
   <script src="js/outputbar.js" defer></script>
   <script src="js/displaysettings.js" defer></script>
   <script src="js/mobilelayout.js" defer></script>

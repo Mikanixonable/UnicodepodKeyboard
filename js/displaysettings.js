@@ -1,4 +1,11 @@
+// The 表示 sidebar: font, theme, the two on/off switches, and the sliding lens
+// of the segmented controls.
+
 (function () {
+
+const { storage, bindSlidingLens } = window.App.Util;
+
+const CODE_KEY = 'unicode-app:show-codepoints:v1';
 
 // Switch the glyph font between the system stack and installed Noto fonts.
 function setupFontToggle() {
@@ -8,62 +15,75 @@ function setupFontToggle() {
   const cur = () => FONTS.includes(document.documentElement.dataset.font) ? document.documentElement.dataset.font : 'extended';
   const apply = (font) => {
     document.documentElement.dataset.font = font;
-    window.App.Util.storage.set(KEY, font);
+    storage.set(KEY, font);
     opts.forEach((o) => o.classList.toggle('active', o.dataset.font === font));
   };
   opts.forEach((o) => o.addEventListener('click', () => apply(o.dataset.font)));
   apply(cur());
 }
 
-// Light/dark theme switch (see the [data-theme] rules in css/styles.css and
-// the pre-paint <script> in index.html's <head>). Unlike setupFontToggle,
-// an unset choice isn't forced to one value -- it just follows the OS via
-// prefers-color-scheme until the user actually picks a button, at which
-// point that pick is saved and always wins.
+// auto/light/dark theme. "auto" removes the explicit attribute so the OS media
+// query takes over again, and stores an empty choice (the pre-paint script in
+// index.html ignores it).
 function setupThemeToggle() {
   const KEY = 'unicode-app:theme:v1';
   const THEMES = ['light', 'dark'];
   const opts = document.querySelectorAll('.theme-opt');
-  const stored = () => THEMES.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : null;
-  const systemTheme = () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+  const stored = () => {
+    const v = storage.get(KEY, null);
+    return THEMES.includes(v) ? v : null;
+  };
   const render = () => {
-    const theme = stored() || systemTheme();
-    opts.forEach((o) => o.classList.toggle('active', o.dataset.themeOpt === theme));
+    const current = stored() || 'auto';
+    opts.forEach((o) => o.classList.toggle('active', o.dataset.themeOpt === current));
   };
   const apply = (theme) => {
-    document.documentElement.dataset.theme = theme;
-    window.App.Util.storage.set(KEY, theme);
+    if (theme === 'auto') {
+      delete document.documentElement.dataset.theme;
+      storage.set(KEY, '');
+    } else {
+      document.documentElement.dataset.theme = theme;
+      storage.set(KEY, theme);
+    }
     render();
   };
   opts.forEach((o) => o.addEventListener('click', () => apply(o.dataset.themeOpt)));
   render();
 }
 
-// OFF/ON toggle for お気に入り強調 (see favhighlight.js) -- same button-group
-// pattern as setupFontToggle, just backed by the FavHighlight store instead
-// of a plain localStorage key so other code can subscribe to changes.
-function setupFavHighlightToggle(favHighlight) {
-  const opts = document.querySelectorAll('.fav-highlight-opt');
-  const render = () => {
-    const on = favHighlight.get();
-    opts.forEach((o) => o.classList.toggle('active', (o.dataset.favHighlight === 'on') === on));
-  };
-  opts.forEach((o) => o.addEventListener('click', () => favHighlight.set(o.dataset.favHighlight === 'on')));
-  favHighlight.subscribe(render);
-  render();
+function setSwitch(btn, on) {
+  btn.setAttribute('aria-checked', String(on));
+  btn.classList.toggle('on', on);
 }
 
-// Font toggle, theme toggle, and お気に入りハイライト toggle are three
-// independent button groups: each only touches its own DOM (.font-opt /
-// .theme-opt / .fav-highlight-opt), its own localStorage key (font/theme)
-// or its own store (favHighlight), and none reads state from any other
-// module's initialization. So unlike most of app.js's setup order, calling
-// all three together here (rather than at their original, separate call
-// sites) is safe.
+// コードポイント: hidden by default. リスト印: the FavHighlight store. Both are
+// applied as body classes, so cells need no re-render to hide them.
+function setupSwitches(favHighlight) {
+  const codeToggle = document.querySelector('#code-toggle');
+  const markToggle = document.querySelector('#mark-toggle');
+  const applyCode = (on) => {
+    document.body.classList.toggle('show-cp', on);
+    setSwitch(codeToggle, on);
+    storage.set(CODE_KEY, on ? '1' : '0');
+  };
+  const applyMarks = (on) => {
+    document.body.classList.toggle('show-marks', on);
+    setSwitch(markToggle, on);
+  };
+  codeToggle.addEventListener('click', () => applyCode(!document.body.classList.contains('show-cp')));
+  markToggle.addEventListener('click', () => favHighlight.set(!favHighlight.get()));
+  favHighlight.subscribe(applyMarks);
+  applyCode(storage.get(CODE_KEY, '0') === '1');
+  applyMarks(favHighlight.get());
+}
+
+// Call after the move sidebar exists: its tabs are one of the segments.
 function init({ favHighlight }) {
   setupFontToggle();
   setupThemeToggle();
-  setupFavHighlightToggle(favHighlight);
+  setupSwitches(favHighlight);
+  for (const el of document.querySelectorAll('.tab-bar, .theme-toggle, .font-toggle, .art-subtabs, .block-sidebar-tabs'))
+    bindSlidingLens(el);
 }
 
 window.App = window.App || {};

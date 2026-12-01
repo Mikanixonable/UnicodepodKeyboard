@@ -1,13 +1,15 @@
 (function () {
 
-// Slide-in drawers for the left (settings) and right (block picker) menu
-// zones, shown only on narrow screens (see the max-width:768px media query).
-// Opening one closes the other; a backdrop, the close buttons, and Escape all
-// dismiss whichever is open.
-function setupMobileDrawers(onOpenRight) {
+// The two sidebars. Below the wide breakpoint they slide in from their own
+// side: opened by the button on that side; closed by the backdrop, ×, Escape
+// or a swipe back toward their edge (no edge swipe to open -- it would fight
+// the browser's back gesture). At the wide breakpoint they stay docked.
+function init({ sidebar }) {
   const left = document.querySelector('.menu-left');
   const right = document.querySelector('.menu-right');
   const backdrop = document.querySelector('#drawer-backdrop');
+  const docked = window.matchMedia('(min-width: 1100px)');
+  const SWIPE_PX = 60;
 
   const close = () => {
     left.classList.remove('open');
@@ -16,51 +18,42 @@ function setupMobileDrawers(onOpenRight) {
   };
   const open = (drawer) => {
     close();
+    if (docked.matches) return;
     drawer.classList.add('open');
     backdrop.classList.add('open');
   };
+  const openRight = (focusSearch = false) => {
+    open(right);
+    sidebar.scrollToCurrentBlock();
+    // synchronously, inside the tap: iOS only raises the keyboard then
+    if (focusSearch) sidebar.focusSearch();
+  };
 
   document.querySelector('#menu-left-toggle').addEventListener('click', () => open(left));
-  // Registration order matters: this listener (opening the drawer) must be
-  // registered before the "scroll to current block" one below, so that the
-  // drawer is already open by the time onOpenRight runs.
-  document.querySelector('#menu-right-toggle').addEventListener('click', () => open(right));
+  document.querySelector('#menu-right-toggle').addEventListener('click', () => openRight());
   backdrop.addEventListener('click', close);
   for (const btn of document.querySelectorAll('.drawer-close'))
     btn.addEventListener('click', close);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('keydown', (e) => {
+    // an open menu takes Escape first
+    if (e.key === 'Escape' && !e.defaultPrevented) close();
+  });
+  docked.addEventListener('change', close);
 
-  // Once the right drawer is open, scroll its block list to whatever's
-  // currently displayed in the 符号表 grid -- same shortcut as the
-  // sidebar's own 現在地 button, just automatic on open. Registered after
-  // the 'open(right)' listener above (registration order) so it fires once
-  // the drawer is actually opening.
-  if (onOpenRight) {
-    document.querySelector('#menu-right-toggle').addEventListener('click', () => {
-      requestAnimationFrame(onOpenRight);
-    });
+  for (const [drawer, direction] of [[left, -1], [right, 1]]) {
+    let start = null;
+    drawer.addEventListener('touchstart', (e) => {
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    drawer.addEventListener('touchend', (e) => {
+      if (!start) return;
+      const dx = e.changedTouches[0].clientX - start.x;
+      const dy = e.changedTouches[0].clientY - start.y;
+      if (dx * direction > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) close();
+      start = null;
+    }, { passive: true });
   }
-
-  return close;
-}
-
-// Relocates the #count node (文字数/コードポイント数) between its normal
-// spot in .output-bar and a slot in the mobile top bar, since that's blank
-// space on narrow screens where .output-bar has none to spare.
-function setupResponsiveCount() {
-  const count = document.querySelector('#count');
-  const mobileSlot = document.querySelector('#mobile-bar-count-slot');
-  const outputBar = document.querySelector('.output-bar');
-  const mq = window.matchMedia('(max-width: 768px)');
-  const apply = () => (mq.matches ? mobileSlot : outputBar).appendChild(count);
-  mq.addEventListener('change', apply);
-  apply();
-}
-
-function init({ onOpenRight }) {
-  const close = setupMobileDrawers(onOpenRight);
-  setupResponsiveCount();
-  return { close };
+  return { close, openRight };
 }
 
 window.App = window.App || {};

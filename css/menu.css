@@ -1,27 +1,114 @@
-/* ---------- context menu ---------- */
+/* ---------- menu: actions on one thing -------------------------------------- */
 .ctx-menu {
   position: fixed;
-  z-index: 90;
-  min-width: 180px;
-  padding: 6px;
-  background: var(--elevated);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  z-index: 95;
+  isolation: isolate;
+  min-width: 210px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: var(--R-out);
+  /* menus and sheets scroll, so their glass is on the element itself (nothing
+     inside is position:fixed) */
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  box-shadow: 0 18px 60px #0007;
+  animation: pop-in .26s var(--spring);
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(.94); }
+}
+
+.ctx-head,
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.ctx-head {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: var(--R);
+  background: var(--fill-1);
+}
+
+.ctx-head-glyph {
+  flex: none;
+  min-width: 36px;
+  font-family: var(--font-glyph);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ctx-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: .68rem;
+  line-height: 1.35;
+}
+
+.ctx-head-text b {
+  color: var(--text);
+  font-size: .76rem;
 }
 
 .ctx-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 9px 12px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text);
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: .82rem;
 }
 
-.ctx-item:hover {
-  background: var(--panel-2);
+@media (hover: hover) {
+  button.ctx-head:hover,
+  .ctx-item:not(.armed):hover {
+    background: var(--fill-2);
+  }
 }
 
+.ctx-symbol {
+  flex: none;
+  width: 20px;
+  color: var(--muted);
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", system-ui, sans-serif;
+  text-align: center;
+}
+
+.ctx-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ctx-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+}
+
+.ctx-item:not(.is-checked) .ctx-check .icon {
+  visibility: hidden;
+}
+
+/* "some of them": a dash instead of the check */
+.ctx-item.is-mixed .ctx-check .icon {
+  display: none;
+}
+
+.ctx-item.is-mixed .ctx-check::after {
+  content: "";
+  width: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+}

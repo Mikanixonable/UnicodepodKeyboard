@@ -8,6 +8,14 @@ const DEFAULT_LIST_ID = 'favorites';
 const DEFAULT_LIST_NAME = 'お気に入り';
 const DEFAULT_LIST_ICON = '★';
 const EXTRA_LIST_ICON = '○';
+// Marks are drawn without color, so each list needs its own shape. Once all
+// are taken, shapes are reused.
+const LIST_SYMBOLS = ['♥', '◆', '▲', '●', '■', '▼', '♣', '♠', '✚', '○', '□', '△', '◇', '♡'];
+
+function nextSymbol(lists) {
+  const used = new Set(lists.map((list) => list.icon));
+  return LIST_SYMBOLS.find((s) => !used.has(s)) || LIST_SYMBOLS[lists.length % LIST_SYMBOLS.length];
+}
 
 function uniqueInts(values) {
   const seen = new Set();
@@ -78,6 +86,15 @@ class MyLists {
     const activeId = typeof state.activeId === 'string' && lists.some((list) => list.id === state.activeId)
       ? state.activeId
       : DEFAULT_LIST_ID;
+
+    // Older data gave every extra list the same ○, which can no longer be
+    // told apart: give the second and later ones their own shape.
+    let seenDefault = false;
+    for (const list of lists) {
+      if (list.icon !== EXTRA_LIST_ICON) continue;
+      if (seenDefault) list.icon = nextSymbol(lists);
+      seenDefault = true;
+    }
 
     return { activeId, lists };
   }
@@ -170,7 +187,7 @@ class MyLists {
       finalName = `${base} ${suffix}`;
       suffix += 1;
     }
-    const list = makeList({ name: finalName, icon: EXTRA_LIST_ICON, builtIn: false });
+    const list = makeList({ name: finalName, icon: nextSymbol(this.state.lists), builtIn: false });
     this.state.lists.push(list);
     this.state.activeId = list.id;
     this.save();
@@ -195,11 +212,45 @@ class MyLists {
     return true;
   }
 
+  // Replaces a list's contents (used to undo changes, order included).
+  setItems(id, items) {
+    const list = this.findList(id);
+    if (!list) return;
+    list.items = uniqueInts(items);
+    list.set = new Set(list.items);
+    this.save();
+    this.emit();
+  }
+
+  setIcon(id, icon) {
+    const list = this.findList(id);
+    if (!list || list.builtIn) return;
+    list.icon = normalizeName(icon, list.icon);
+    this.save();
+    this.emit();
+  }
+
+  // Lists that contain cp, in list order.
+  listsWith(cp) {
+    return this.state.lists.filter((list) => list.set.has(cp));
+  }
+
   removeList(id) {
     const list = this.findList(id);
     if (!list || list.builtIn) return false;
     this.state.lists = this.state.lists.filter((item) => item.id !== id);
     if (!this.findList(this.state.activeId)) this.state.activeId = DEFAULT_LIST_ID;
+    this.save();
+    this.emit();
+    return true;
+  }
+
+  // Puts a previously removed list back at its old position (undo).
+  restoreList(data, index = this.state.lists.length) {
+    if (!data || this.findList(data.id)) return false;
+    const list = makeList(data);
+    this.state.lists.splice(Math.max(0, Math.min(index, this.state.lists.length)), 0, list);
+    this.state.activeId = list.id;
     this.save();
     this.emit();
     return true;
@@ -229,6 +280,6 @@ class MyLists {
 }
 
 window.App = window.App || {};
-window.App.MyLists = { MyLists };
+window.App.MyLists = { MyLists, LIST_SYMBOLS };
 
 })();

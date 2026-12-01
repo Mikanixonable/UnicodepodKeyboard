@@ -21,7 +21,7 @@ const Toast = window.App.Toast;
 const ArtShare = window.App.ArtShare;
 const MyListMenu = window.App.MyListMenu;
 const {
-  CurrentPanel, HistoryPanel, MyListPanel,
+  ListsPanel,
   OutputBar, ArtEditModal, ArtPanel, PatternEditModal, PatternPanel, ConvertPanel,
   DisplaySettings, MobileLayout,
 } = window.App;
@@ -35,9 +35,6 @@ async function main() {
   Toast.init($('#toast'));
 
   // ---- stores --------------------------------------------------------
-  // Created before OutputArea: its onChange fires synchronously during
-  // construction (initial updateCount() call), so anything it touches
-  // must already exist.
   const mylists = new MyLists();
   const history = new History();
   const colorMode = new ColorMode();
@@ -47,129 +44,79 @@ async function main() {
   const artLists = new ArtLists();
   const artPatterns = new ArtPatterns();
   let revealInAll = null;
-  let closeMobileDrawers = null;
-  // Every app-driven insertion records the character(s) into history.
-  // Created after OutputArea below (needs a real `output` to wrap); panels
-  // built before that point receive a wrapper closure instead of a direct
-  // method reference so they still resolve to the real instance once set.
-  let inserter = null;
-
-  // ---- 入力内容 panel ------------------------------------------------------
-  // Created before OutputArea: its onChange fires synchronously during
-  // construction (initial updateCount() call), so anything it touches
-  // must already exist.
-  const currentPanel = new CurrentPanel($('#current-board'), {
-    mylists, colorMode, favHighlight,
-    onInsert: (cp) => inserter.insertCp(cp),
-    onDetail: (cp) => modal.open(cp),
-    onReveal: (cp) => revealInAll(cp),
-    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
-  });
+  let drawers = null;
+  let outputBar = null;
+  let listsPanel = null;
 
   // ---- output area -------------------------------------------------------
+  // Its onChange also fires during construction, before the views exist.
   const output = new OutputArea($('#output'), {
     countEl: $('#count'),
-    onCopyDone: () => Toast.show('コピーしました'),
+    onCopyDone: () => outputBar.flashCopyDone(),
     onPasteFail: () => Toast.show('クリップボードを読み取れませんでした（Cmd/Ctrl+V で貼付けてください）'),
-    onChange: (text) => currentPanel.render(text),
+    onChange: () => {
+      if (outputBar) outputBar.update();
+      if (listsPanel && listsPanel.view === 'output') listsPanel.renderBoard();
+    },
   });
-  inserter = new Inserter({ output, history });
+  // Every app-driven insertion records the character(s) into history.
+  const inserter = new Inserter({ output, history });
 
-  // ---- output bar (copy/paste/caret/delete/undo-redo/bulk mylist ops) ----
-  OutputBar.init({ output, mylists });
+  // ---- output controls (copy/paste/caret/delete/undo-redo/bulk lists) ----
+  outputBar = OutputBar.init({ output, mylists });
 
   // ---- modal, block header, grid ----------------------------------------
-  // Shared legend + color-mode toggle (embeds "なし/種類/追加時期" buttons),
-  // shown above all four tabs; the block picker popup has its own instance.
+  // color-mode buttons and legend in the 表示 sidebar
   new Legend($('#attr-legend'), colorMode);
 
   const modal = new DetailModal($('#modal'), {
-    onInsert: (cp) => inserter.insertCp(cp),
+    onInsert: inserter.insertCp,
     onReveal: (cp) => revealInAll && revealInAll(cp),
     onAddMenu: (cp, rect) => MyListMenu.openForCp(mylists, cp, rect.left + rect.width / 2, rect.bottom + 8),
     onCopyDone: () => Toast.show('コピーしました'),
     mylists,
   });
   const header = new BlockHeader($('#block-header'), {
-    onJump: (cp, flash) => grid.scrollToCp(cp, flash),
     colorMode,
-    jumpRoot: $('#jump-form-slot'),
-    blockFavorites,
+    onOpen: (focusSearch) => drawers.openRight(focusSearch),
   });
-  // right-menu-zone block list: same jump behavior as the modal, but also
-  // switches to the 符号表 tab first (revealInAll), since it's reachable
-  // from any tab.
+  // The move sidebar is reachable from any tab, so jumping also switches to
+  // 符号表 and closes the drawer it was picked from.
   const sidebar = new BlockSidebar($('#block-sidebar'), {
     onJump: (cp) => {
       revealInAll && revealInAll(cp);
-      // Mobile: this sidebar lives in the right-hand drawer, so picking a
-      // block should close it and drop straight into the newly-scrolled
-      // 符号表 grid instead of leaving the drawer covering it.
-      closeMobileDrawers && closeMobileDrawers();
+      drawers && drawers.close();
     },
     colorMode,
     blockFavorites,
   });
   const grid = new Grid($('#grid'), {
-    onInsert: (cp) => inserter.insertCp(cp),
-    onDetail: (cp) => modal.open(cp),
-    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
-    onReveal: (cp, flash) => revealInAll && revealInAll(cp, flash),
+    onInsert: inserter.insertCp,
+    onCharMenu: (cp, x, y, anchor) => MyListMenu.openForChar({
+      mylists, cp, x, y, anchor, onDetail: (c) => modal.open(c),
+    }),
     mylists,
     colorMode,
     favHighlight,
     onTopCpChange: (cp) => { header.setTopCp(cp); sidebar.setTopCp(cp); },
   });
 
-  // Mobile: opening the right drawer shows this same sidebar -- scroll it
-  // to the block currently in view in the 符号表 grid, instead of leaving
-  // it wherever it last was, so it reflects "where you are" right away
-  // (same shortcut as the sidebar's own 現在地 button). Wired via
-  // MobileLayout.init's onOpenRight below, which registers its listener
-  // after its own 'open(right)' one (registration order), i.e. once the
-  // drawer is actually opening.
-
-  // ---- color-coding mode (none / category / age) -------------------------
-  colorMode.subscribe(() => {
-    mylistPanel.render();
-    historyPanel.render();
-    currentPanel.render(output.ta.value);
-  });
-
-  // ---- お気に入りハイライト (符号表/入力内容/入力履歴 only; off by default) ----
-  favHighlight.subscribe(() => {
-    grid.rerender();
-    historyPanel.render();
-    currentPanel.render(output.ta.value);
-  });
-
-  // ---- 入力履歴 panel ------------------------------------------------------
-  const historyPanel = new HistoryPanel($('#history-board'), {
-    history, mylists, colorMode, favHighlight,
-    onInsert: (cp) => inserter.insertCp(cp),
-    onDetail: (cp) => modal.open(cp),
-    onReveal: (cp) => revealInAll(cp),
-    onAddMenu: (cp, x, y) => MyListMenu.openForCp(mylists, cp, x, y),
-  });
-
-  // ---- マイリスト panel ----------------------------------------------------
-  const mylistPanel = new MyListPanel($('#panel-fav'), {
-    mylists, colorMode,
-    onInsert: (cp) => inserter.insertCp(cp),
+  // ---- 文字リスト panel (入力内容 / 履歴 / マイリスト) ------------------------
+  listsPanel = new ListsPanel($('#panel-lists'), {
+    mylists, history, colorMode,
+    getOutputText: () => output.ta.value,
+    onInsert: inserter.insertCp,
     onDetail: (cp) => modal.open(cp),
     onReveal: (cp) => revealInAll(cp),
   });
-
-  // mylist changes affect the badge on all three boards
-  mylists.subscribe(() => { mylistPanel.render(); historyPanel.render(); currentPanel.render(output.ta.value); });
-  mylistPanel.render();
-  historyPanel.render();
+  colorMode.subscribe(() => listsPanel.renderBoard());
+  favHighlight.subscribe(() => grid.rerender());
+  listsPanel.render();
 
   // ---- Unicode Art edit modal (rewrite a saved work's whole text) --------
   const artEditModal = new ArtEditModal($('#art-edit-modal'), { art });
 
-  // ---- Unicode Art panel (作品ビュー: ボード描画・タイルメニュー・マイリスト
-  // CRUD・作品保存・作品/パターン工房のサブタブ切替) -----------------------
+  // ---- Unicode Art panel (作品ビューと、作品/パターン工房の切替) -------------
   new ArtPanel($('#panel-art'), {
     art, artLists, artEditModal, inserter,
     getOutputText: () => output.ta.value,
@@ -186,13 +133,9 @@ async function main() {
   // ---- 文字変換 (input string -> restyled string, e.g. 丸囲みカタカナ) ----
   new ConvertPanel({ inserter });
 
-  // ---- display settings (font mode / theme / fav highlight toggles) -----
+  // ---- display settings and sidebars ------------------------------------
   DisplaySettings.init({ favHighlight });
-
-  // ---- mobile drawers (left = settings, right = block picker) ------------
-  closeMobileDrawers = MobileLayout.init({
-    onOpenRight: () => sidebar.scrollToCurrentBlock(),
-  }).close;
+  drawers = MobileLayout.init({ sidebar });
 
   // ---- mode toggle -------------------------------------------------------
   const tabs = new Tabs({
@@ -201,8 +144,7 @@ async function main() {
 
   // Shared Unicode Art link: load the shared text into the output area and
   // land on the Art tab. It's shown, not auto-saved -- the recipient decides
-  // whether to keep it via the normal "＋ 現在の出力部を保存" button, same as
-  // any other output.
+  // whether to keep it with 保存, same as any other output.
   ArtShare.consume({
     onReceive: (text) => {
       inserter.insertText(text);
@@ -222,7 +164,7 @@ async function main() {
   $('#loading').remove();
 
   // debug handle (harmless in production; used by tests)
-  window.__app = { output, mylists, history, grid, header, modal, insert: inserter.insertCp, drawCurrent: (text) => currentPanel.render(text) };
+  window.__app = { output, mylists, history, grid, header, modal, insert: inserter.insertCp };
 }
 
 main().catch((err) => {

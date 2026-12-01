@@ -65,6 +65,15 @@ class UnicodeArt {
     }
   }
 
+  // Puts a removed work back at its old position (undo).
+  insert(work, index = this.items.length) {
+    if (!work || !work.id || this.items.some((w) => w.id === work.id)) return false;
+    this.items.splice(Math.max(0, Math.min(index, this.items.length)), 0, work);
+    this.save();
+    this.emit();
+    return true;
+  }
+
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
   emit() { this.subs.forEach((fn) => fn()); }
 }

@@ -1,77 +1,202 @@
-/* ---------- page layout: center content zone + left/right menu zones,
-   using the site's full height ---------- */
+/* ---------- frame ---------------------------------------------------------- */
 .page {
   display: grid;
-  grid-template-columns: 1fr minmax(0, var(--app-width)) 1fr;
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
-}
-
-.menu-zone {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.menu-left {
-  align-items: left;
-}
-
-.menu-left-main {
-  /* flex column (not just block flow) so the vertical margins on
-     .theme-toggle/.font-toggle/.fav-highlight-toggle below don't collapse
-     into each other -- each group's margin should add to its neighbor's,
-     not just take the larger of the two. */
-  display: flex;
-  flex-direction: column;
-  padding-left: 1rem;
-}
-
-.menu-right {
-  align-items: stretch;
-  border-left: 1px solid var(--border);
 }
 
 .content-zone {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: var(--app-width);
+  margin: 0 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
 }
 
-/* logo centered above the title, both centered in the left menu zone */
-.site-header {
+/* ---------- sidebars: floating drawers, each from its own side ------------- */
+.menu-zone {
+  position: fixed;
+  top: 8px;
+  bottom: 8px;
+  z-index: 86;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 20px clamp(10px, 3vw, 20px) 10px;
+  width: min(300px, 84vw);
+  min-height: 0;
+  padding: 8px;
+  border-radius: var(--R-out);
+  visibility: hidden;
+  touch-action: pan-y;
+  transition: transform .36s var(--spring), visibility .36s;
 }
 
-.site-icon {
+.menu-left {
+  left: 8px;
+  transform: translateX(calc(-100% - 24px));
+}
+
+.menu-right {
+  right: 8px;
+  transform: translateX(calc(100% + 24px));
+}
+
+.menu-zone.open {
+  visibility: visible;
+  transform: none;
+  box-shadow: 0 18px 60px #0007;
+  /* visible at once (not eased in), so the search field can take focus in the
+     same tap that opens the drawer */
+  transition: transform .36s var(--spring);
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 84;
+  background: #0005;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer-head {
   flex: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 80px;
-  height: 80px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 4rem;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 2px 4px 12px;
 }
 
-.site-title {
-  margin: 0;
-  font-size: 1rem;
+.drawer-title {
+  font-size: .82rem;
   font-weight: 700;
-  color: var(--text);
+}
+
+.menu-left-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.module {
+  margin-bottom: 8px;
+  padding: 11px 12px;
+  border-radius: var(--R);
+  background: var(--fill-1);
+}
+
+.module-label,
+.colormode-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 650;
+}
+
+.meta-description {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.font-credits {
+  flex: none;
+  padding: 0 8px 4px;
+  color: var(--muted);
+  font-size: .62rem;
+  line-height: 1.4;
   text-align: center;
 }
 
+/* on / off: rows with a switch; blue means "on" */
+.switch-list {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  font-size: .8rem;
+  text-align: left;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  transition: background-color .2s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0004;
+  transition: transform .24s var(--spring);
+}
+
+.switch-row.on .switch {
+  background: var(--on);
+}
+
+.switch-row.on .switch::after {
+  transform: translateX(16px);
+}
+
+/* ---------- top bar: each button opens the sidebar on its side ------------- */
+.top-bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--btn) minmax(0, 1fr) var(--btn);
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 6px 0;
+}
+
+.top-bar .icon-btn {
+  height: 38px;
+  width: 38px;
+}
+
+.top-bar .count {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .72rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#menu-right-toggle {
+  justify-self: end;
+}

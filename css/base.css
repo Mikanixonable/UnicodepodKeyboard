@@ -1,34 +1,44 @@
+/* Control-Center-like UI: borderless fills, glass only on floating layers,
+   color only where it carries meaning:
+     white/black inversion = the one currently selected
+     blue = on / red = the next press deletes / tint = data classification
+   List marks are told apart by shape and are never colored.
+   Dark is the default; light follows the OS unless [data-theme] is set. */
 :root {
-  /* ---------- 2020s soft-UI neumorphism, cool-toned, emerald accent.
-     --neu-light/--neu-dark are the two shadow tones a raised/recessed
-     surface is carved out of --bg with (see the neumorphism pass near the
-     end of this file). Dark is the default look; @media
-     (prefers-color-scheme: light) below auto-switches for light-OS users,
-     and an explicit [data-theme="light"/"dark"] (see js/app.js
-     setupThemeToggle) always wins over both when the user picks one. ---------- */
-  --bg: #333944;
-  --panel: var(--bg);
-  --panel-2: #2f343f;
-  --elevated: #3a404d;
-  --border: #454c59;
-  --text: #e5e9ec;
-  --muted: #8993a1;
-  --accent: #1fb39a;
-  --accent-ink: #06231a;
-  --fav: #57c2c9;
-  --danger: #d9667c;
-  --neu-light: #404855;
-  --neu-dark: #242831;
+  color-scheme: dark;
+  --bg: #161618;
+  --text: #ececec;
+  --muted: #a1a1a8;
+  --fill-1: #ffffff0f;
+  --fill-2: #ffffff1a;
+  --fill-3: #ffffff2b;
+  --solid: #fff;
+  --solid-ink: #000;
+  --glass: #2c2c3280;
+  --glass-thick: #222227bf;
+  --blur: 40px;
+  --sat: 190%;
+  --on: #0a84ff;
+  --accent: #0a84ff;
+  --danger: #ff453a;
+  --mark: #fff;
+  --tint: 26%;
+  /* two radii only (plus pills/circles); outer panels are concentric */
+  --R: 20px;
+  --R-out: 28px;
+  --btn: 44px;
+  /* a gentle spring: barely overshoots */
+  --spring: cubic-bezier(.3, 1.06, .45, 1);
   --app-width: 900px;
-  --gutter: 4.8rem;
-  --cell-size: 58px;
-  /* codepoints per grid row; grid.js switches this to 8 on mobile (see the
-     max-width:768px media query) via D.setCols(), which also rebuilds the
-     row model to match. */
+  --grid-pad-top: 50px;
+  --grid-pad-bottom: 0px;
+  --cell-size: 56px;
+  /* codepoints per row in the boards; the table follows via D.setCols() */
   --cols: 16;
   /* glyph font: default follows the OS; toggled to Noto via [data-font] */
   --font-glyph: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    "Noto Sans", "Noto Sans CJK JP", "Noto Color Emoji", sans-serif;
+    "Noto Sans", "Noto Sans CJK JP", "Noto Color Emoji",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 
   /* attribute-group colors: shared by grid cells and the block picker swatch.
      Aurora (glowing teal/green/blue/violet) mixed with earthy tones
@@ -72,19 +82,18 @@
 }
 
 /* Noto stack: lists many script-specific Noto families so the browser falls
-   back per glyph. Mostly relies on whichever Noto fonts are installed
-   locally, except Symbols/Symbols 2/Math/Music, which are small enough that
-   css/fonts-extended.css bundles them for every font mode (not just
-   "extended") -- see the comment above that stylesheet's link in index.html. */
+   back per glyph. Uses only Noto fonts installed locally: bundled web fonts
+   are named "Bundled ..." and appear in the "extended" stack alone. */
 :root[data-font="noto"] {
   --font-glyph:
     "Noto Sans", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Sans Math",
     "Noto Music", "Noto Sans CJK JP", "Noto Serif CJK JP",
     "Noto Sans Cuneiform", "Noto Sans Egyptian Hieroglyphs",
-    "Noto Sans Linear B", "Noto Sans Linear A", "Noto Sans Cypro-Minoan",
+    "Noto Sans Linear B", "Noto Sans Linear A", "Noto Sans Cypro Minoan",
     "Noto Sans Gothic", "Noto Sans Old Italic", "Noto Sans Runic",
     "Noto Sans Anatolian Hieroglyphs", "Noto Sans Nushu",
-    "Noto Color Emoji", "Noto Sans Historic", sans-serif;
+    "Noto Color Emoji",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 }
 
 /* Extended stack: bundles ~85 script-specific Noto fonts for rare/historic
@@ -102,98 +111,77 @@
    those are each tens of MB on their own. */
 :root[data-font="extended"] {
   --font-glyph:
+    "Private Use Subset", "Private Use Ornaments", "Font Awesome Free Solid",
     "Noto Sans", "Noto Serif",
-    "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Sans Math", "Noto Music",
+    "Bundled Noto Sans Symbols", "Bundled Noto Sans Symbols 2", "Bundled Noto Sans Math", "Bundled Noto Music",
     "Noto Sans CJK JP", "Noto Serif CJK JP",
-    "Noto Serif Tangut", "Noto Serif Hentaigana", "Noto Serif Ahom", "Noto Sans Nushu",
-    "Noto Sans Cuneiform", "Noto Sans Egyptian Hieroglyphs", "Noto Sans Anatolian Hieroglyphs",
-    "Noto Sans Linear A", "Noto Sans Linear B", "Noto Sans Cypriot", "Noto Sans Cypro Minoan",
-    "Noto Sans Phoenician", "Noto Sans Lydian", "Noto Sans Lycian", "Noto Sans Carian",
-    "Noto Sans Old Italic", "Noto Sans Gothic", "Noto Sans Runic",
-    "Noto Sans Old Permic", "Noto Sans Ugaritic", "Noto Sans Old Persian",
-    "Noto Sans Deseret", "Noto Sans Shavian", "Noto Sans Osmanya", "Noto Sans Osage",
-    "Noto Sans Elbasan", "Noto Sans Caucasian Albanian", "Noto Sans Vithkuqi",
-    "Noto Sans Imperial Aramaic", "Noto Sans Palmyrene", "Noto Sans Nabataean", "Noto Sans Hatran",
-    "Noto Sans Old North Arabian", "Noto Sans Old South Arabian",
-    "Noto Sans Manichaean", "Noto Sans Avestan",
-    "Noto Sans Inscriptional Parthian", "Noto Sans Inscriptional Pahlavi", "Noto Sans Psalter Pahlavi",
-    "Noto Sans Old Turkic", "Noto Sans Old Hungarian", "Noto Sans Hanifi Rohingya",
-    "Noto Sans Old Sogdian", "Noto Sans Sogdian", "Noto Sans Chorasmian", "Noto Sans Elymaic",
-    "Noto Sans Brahmi", "Noto Sans Kaithi", "Noto Sans Sora Sompeng", "Noto Sans Chakma",
-    "Noto Sans Mahajani", "Noto Sans Sharada", "Noto Sans Khojki", "Noto Sans Multani",
-    "Noto Sans Khudawadi", "Noto Sans Grantha", "Noto Sans Newa", "Noto Sans Tirhuta",
-    "Noto Sans Siddham", "Noto Sans Modi", "Noto Sans Takri", "Noto Serif Dogra",
-    "Noto Sans Warang Citi", "Noto Serif Dives Akuru", "Noto Sans Nandinagari",
-    "Noto Sans Zanabazar Square", "Noto Sans Soyombo", "Noto Sans Pau Cin Hau",
-    "Noto Sans Bhaiksuki", "Noto Sans Marchen", "Noto Sans Masaram Gondi", "Noto Sans Gunjala Gondi",
-    "Noto Serif Makasar", "Noto Sans Mro", "Noto Sans Bassa Vah", "Noto Sans Pahawh Hmong",
-    "Noto Sans Medefaidrin", "Noto Sans Miao", "Noto Sans Duployan",
-    "Noto Serif Nyiakeng Puachue Hmong", "Noto Sans Wancho", "Noto Sans Mende Kikakui",
-    "Noto Sans Adlam", "Noto Sans SignWriting", "Noto Sans Tai Viet",
-    "Noto Color Emoji", "Noto Sans Historic", sans-serif;
+    "Bundled Noto Serif Tangut", "Bundled Noto Serif Hentaigana", "Bundled Noto Serif Ahom", "Bundled Noto Sans Nushu",
+    "Bundled Noto Sans Cuneiform", "Bundled Noto Sans Egyptian Hieroglyphs", "Bundled Noto Sans Anatolian Hieroglyphs",
+    "Bundled Noto Sans Linear A", "Bundled Noto Sans Linear B", "Bundled Noto Sans Cypriot", "Bundled Noto Sans Cypro Minoan",
+    "Bundled Noto Sans Phoenician", "Bundled Noto Sans Lydian", "Bundled Noto Sans Lycian", "Bundled Noto Sans Carian",
+    "Bundled Noto Sans Old Italic", "Bundled Noto Sans Gothic", "Bundled Noto Sans Runic",
+    "Bundled Noto Sans Old Permic", "Bundled Noto Sans Ugaritic", "Bundled Noto Sans Old Persian",
+    "Bundled Noto Sans Deseret", "Bundled Noto Sans Shavian", "Bundled Noto Sans Osmanya", "Bundled Noto Sans Osage",
+    "Bundled Noto Sans Elbasan", "Bundled Noto Sans Caucasian Albanian", "Bundled Noto Sans Vithkuqi",
+    "Bundled Noto Sans Imperial Aramaic", "Bundled Noto Sans Palmyrene", "Bundled Noto Sans Nabataean", "Bundled Noto Sans Hatran",
+    "Bundled Noto Sans Old North Arabian", "Bundled Noto Sans Old South Arabian",
+    "Bundled Noto Sans Manichaean", "Bundled Noto Sans Avestan",
+    "Bundled Noto Sans Inscriptional Parthian", "Bundled Noto Sans Inscriptional Pahlavi", "Bundled Noto Sans Psalter Pahlavi",
+    "Bundled Noto Sans Old Turkic", "Bundled Noto Sans Old Hungarian", "Bundled Noto Sans Hanifi Rohingya",
+    "Bundled Noto Sans Old Sogdian", "Bundled Noto Sans Sogdian", "Bundled Noto Sans Chorasmian", "Bundled Noto Sans Elymaic",
+    "Bundled Noto Sans Brahmi", "Bundled Noto Sans Kaithi", "Bundled Noto Sans Sora Sompeng", "Bundled Noto Sans Chakma",
+    "Bundled Noto Sans Mahajani", "Bundled Noto Sans Sharada", "Bundled Noto Sans Khojki", "Bundled Noto Sans Multani",
+    "Bundled Noto Sans Khudawadi", "Bundled Noto Sans Grantha", "Bundled Noto Sans Newa", "Bundled Noto Sans Tirhuta",
+    "Bundled Noto Sans Siddham", "Bundled Noto Sans Modi", "Bundled Noto Sans Takri", "Bundled Noto Serif Dogra",
+    "Bundled Noto Sans Warang Citi", "Bundled Noto Serif Dives Akuru", "Bundled Noto Sans Nandinagari",
+    "Bundled Noto Sans Zanabazar Square", "Bundled Noto Sans Soyombo", "Bundled Noto Sans Pau Cin Hau",
+    "Bundled Noto Sans Bhaiksuki", "Bundled Noto Sans Marchen", "Bundled Noto Sans Masaram Gondi", "Bundled Noto Sans Gunjala Gondi",
+    "Bundled Noto Serif Makasar", "Bundled Noto Sans Mro", "Bundled Noto Sans Bassa Vah", "Bundled Noto Sans Pahawh Hmong",
+    "Bundled Noto Sans Medefaidrin", "Bundled Noto Sans Miao", "Bundled Noto Sans Duployan",
+    "Bundled Noto Serif Nyiakeng Puachue Hmong", "Bundled Noto Sans Wancho", "Bundled Noto Sans Mende Kikakui",
+    "Bundled Noto Sans Adlam", "Bundled Noto Sans SignWriting", "Bundled Noto Sans Tai Viet",
+    "Noto Color Emoji",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
-    --bg: #e9edf0;
-    --panel: var(--bg);
-    --panel-2: #e1e6ea;
-    --elevated: #f5f7f9;
-    --border: #d2d9dd;
-    --text: #20242a;
-    --muted: #626b74;
-    --accent: #0f9c8a;
-    --accent-ink: #ffffff;
-    --fav: #2f96a0;
-    --danger: #c14c66;
-    --neu-light: #ffffff;
-    --neu-dark: #c3cbd0;
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #e9e9ec;
+    --text: #151517;
+    --muted: #55555d;
+    --fill-1: #0000000b;
+    --fill-2: #00000014;
+    --fill-3: #00000024;
+    --solid: #151517;
+    --solid-ink: #fff;
+    --glass: #ffffff80;
+    --glass-thick: #fafafcd9;
+    --mark: #151517;
   }
 }
 
-/* Explicit theme override (js/app.js setupThemeToggle + the pre-paint
-   <script> in index.html's <head>). An attribute selector on :root beats
-   the media-query-wrapped :root above regardless of source order, so an
-   explicit choice always wins over the OS setting; the media query above
-   still governs the very first paint before any localStorage choice exists. */
-:root[data-theme="dark"] {
-  --bg: #333944;
-  --panel: var(--bg);
-  --panel-2: #2f343f;
-  --elevated: #3a404d;
-  --border: #454c59;
-  --text: #e5e9ec;
-  --muted: #8993a1;
-  --accent: #1fb39a;
-  --accent-ink: #06231a;
-  --fav: #57c2c9;
-  --danger: #d9667c;
-  --neu-light: #404855;
-  --neu-dark: #242831;
-}
-
 :root[data-theme="light"] {
-  --bg: #e9edf0;
-  --panel: var(--bg);
-  --panel-2: #e1e6ea;
-  --elevated: #f5f7f9;
-  --border: #d2d9dd;
-  --text: #20242a;
-  --muted: #626b74;
-  --accent: #0f9c8a;
-  --accent-ink: #ffffff;
-  --fav: #2f96a0;
-  --danger: #c14c66;
-  --neu-light: #ffffff;
-  --neu-dark: #c3cbd0;
+  color-scheme: light;
+  --bg: #e9e9ec;
+  --text: #151517;
+  --muted: #55555d;
+  --fill-1: #0000000b;
+  --fill-2: #00000014;
+  --fill-3: #00000024;
+  --solid: #151517;
+  --solid-ink: #fff;
+  --glass: #ffffff80;
+  --glass-thick: #fafafcd9;
+  --mark: #151517;
 }
 
 * {
   box-sizing: border-box;
   /* Disables the browser's own native tap-flash overlay (separate from any
-     :active/.pressed CSS we control) -- otherwise, on the virtualized
-     符号表 grid, a quick flash can still appear on whatever cell ends up
-     under a touch point once scrolling swaps the underlying cells out. */
+     :active CSS we control) -- otherwise, on the virtualized 符号表 grid, a
+     quick flash can still appear on whatever cell ends up under a touch point
+     once scrolling swaps the underlying cells out. */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -216,12 +204,225 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui,
     "Noto Sans", "Noto Sans CJK JP", "Noto Color Emoji", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  font: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
   cursor: pointer;
 }
 
+/* the only outline in the UI: keyboard focus */
+:focus-visible {
+  outline: 2px solid var(--on);
+  outline-offset: 2px;
+}
+
+a {
+  color: inherit;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ---------- material: glass ----------------------------------------------
+   Only layers that float over content. The blur sits on ::before so text is
+   not smeared in Safari, and so position:fixed children are not trapped by a
+   backdrop-filter on their parent. */
+.block-header::before,
+.tab-bar::before,
+.menu-zone::before,
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  pointer-events: none;
+}
+
+.block-header::before {
+  background: var(--glass);
+}
+
+/* ---------- buttons -------------------------------------------------------
+   Icon buttons are circles that only show their base while hovered or
+   pressed. Color appears only where it means something. */
+.icon-btn,
+.capsule,
+.pad-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 999px;
+  transition: transform .22s var(--spring), background-color .15s, color .15s, opacity .15s;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.icon-btn {
+  position: relative;
+  width: var(--btn);
+  height: var(--btn);
+}
+
+.icon-btn.sm {
+  width: 34px;
+  height: 34px;
+}
+
+.icon-btn.sm .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.capsule {
+  gap: 7px;
+  height: var(--btn);
+  padding: 0 14px;
+  font-size: .8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.capsule.sm {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.capsule .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .icon-btn:hover,
+  .capsule:hover,
+  .pad-key:hover {
+    background: var(--fill-2);
+  }
+}
+
+.icon-btn:active,
+.capsule:active,
+.pad-key:active {
+  transform: scale(.94);
+  background: var(--fill-3);
+}
+
+button:disabled {
+  opacity: .28;
+  cursor: default;
+  pointer-events: none;
+}
+
+.icon-btn.primary {
+  background: var(--solid);
+  color: var(--solid-ink);
+}
+
+/* "in a list": a filled star, without color */
+.icon-btn.member {
+  background: var(--fill-3);
+}
+
+.icon-btn.member .icon {
+  fill: currentColor;
+}
+
+/* success: the check shape carries it, no color */
+.icon-btn.done,
+.capsule.done {
+  background: var(--solid);
+  color: var(--solid-ink);
+}
+
+/* delete, waiting for the second press */
+.icon-btn.armed,
+.capsule.armed,
+.ctx-item.armed {
+  background: var(--danger);
+  color: #fff;
+}
+
+.icon-sign {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ---------- segmented control: one of N ------------------------------------
+   A single lens slides to the selected button (util.js bindSlidingLens). */
+.seg {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill-1);
+}
+
+.seg-lens {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  border-radius: 999px;
+  background: var(--solid);
+  transition: transform .32s var(--spring), width .32s var(--spring);
+  pointer-events: none;
+}
+
+.seg > button {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: .76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .18s;
+}
+
+.seg > button.active {
+  color: var(--solid-ink);
+}

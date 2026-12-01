@@ -1,140 +1,60 @@
-/* ---------- block header ---------- */
+/* ---------- current position: one joined capsule over the table ------------ */
 .block-header {
-  position: relative;
-  flex: none;
-  padding: 8px clamp(10px, 3vw, 20px);
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  position: absolute;
+  z-index: 5;
+  isolation: isolate;
+  top: 0;
+  left: 0;
+  right: var(--scrollbar-w, 0px);
+  height: var(--grid-pad-top);
+  padding: 6px 10px;
 }
 
-.block-bar {
+.here {
+  display: flex;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--fill-1);
+}
+
+.here button {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.block-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--elevated);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.block-btn .swatch {
-  flex: none;
-}
-
-.block-btn .block-name {
-  min-width: 0;
-  line-height: 1.2;
-  text-align: left;
-}
-
-.block-btn .name-ja,
-.block-btn .name-en {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  gap: 9px;
+  height: 100%;
+  border-radius: 999px;
   white-space: nowrap;
 }
 
-.block-btn .name-en {
-  font-size: .68rem;
-  font-weight: 400;
-  color: var(--muted);
+.here button:active {
+  background: var(--fill-3);
 }
 
-.block-btn .caret {
-  color: var(--muted);
-}
-
-/* middle of the right menu zone */
-.jump-form-slot {
-  flex: none;
-  padding: 10px clamp(10px, 3vw, 20px);
-  background: var(--panel);
-}
-
-.jump {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--panel-2);
-  padding: 0 4px 0 8px;
-  overflow: hidden;
-}
-
-.jump:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-.jump-prefix {
-  color: var(--muted);
-  font-size: .82rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.jump-input {
-  width: clamp(6.5rem, 22vw, 10rem);
+.here-name {
   flex: 1;
   min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  padding: 6px 4px;
-  font-size: .9rem;
-  font-variant-numeric: tabular-nums;
-  text-transform: uppercase;
+  padding: 0 14px;
+  text-align: left;
 }
 
-.jump-input:focus {
-  outline: none;
+.here-name .name-ja {
+  overflow: hidden;
+  font-size: .8rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
 }
 
-.jump-input::placeholder {
-  text-transform: none;
+.here-name .name-en {
+  overflow: hidden;
+  min-width: 0;
   color: var(--muted);
+  font-size: .68rem;
+  text-overflow: ellipsis;
 }
 
-.jump-input.invalid {
-  color: var(--danger);
-}
-
-.jump:has(.jump-input.invalid) {
-  border-color: var(--danger);
-  animation: shake .3s;
-}
-
-.jump-go {
+.here-jump {
   flex: none;
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 1.05rem;
-  padding: 3px 5px;
-  border-radius: 6px;
+  padding: 0 14px;
+  color: var(--muted);
+  font: .72rem ui-monospace, "SF Mono", Consolas, monospace;
 }
-
-.jump-go:hover {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-@keyframes shake {
-  25% {
-    transform: translateX(-3px);
-  }
-
-  75% {
-    transform: translateX(3px);
-  }
-}
-

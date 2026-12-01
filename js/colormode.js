@@ -3,7 +3,7 @@
 (function () {
 
 const KEY = 'unicode-app:colormode:v1';
-const MODES = ['none', 'category', 'age'];
+const MODES = ['none', 'category', 'age', 'ios'];
 
 function load() {
   const v = window.App.Util.storage.get(KEY, null);

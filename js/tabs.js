@@ -2,14 +2,16 @@
 
 const UrlState = window.App.UrlState;
 
-// ---- main mode tabs (符号表/入力内容/入力履歴/マイリスト/Unicode Art/文字変換) ----
+// ---- main mode tabs (符号表/文字リスト/Unicode Art/文字変換) ----
+// 入力内容, 入力履歴 and マイリスト used to be tabs of their own; their old
+// `mode` values still open the 文字リスト tab.
+const ALIASES = { current: 'lists', history: 'lists', fav: 'lists' };
 class Tabs {
   constructor({ onChange }) {
     this.onChange = onChange;
     this.tabs = document.querySelectorAll('.mode-tab');
     this.panels = {
-      all: document.querySelector('#panel-all'), current: document.querySelector('#panel-current'),
-      history: document.querySelector('#panel-history'), fav: document.querySelector('#panel-fav'),
+      all: document.querySelector('#panel-all'), lists: document.querySelector('#panel-lists'),
       art: document.querySelector('#panel-art'), convert: document.querySelector('#panel-convert'),
     };
     this.currentMode = 'all';
@@ -17,7 +19,8 @@ class Tabs {
     this.tabs.forEach((t) => t.addEventListener('click', () => this.setMode(t.dataset.mode)));
 
     window.addEventListener('hashchange', () => {
-      const mode = UrlState.get('mode');
+      const raw = UrlState.get('mode');
+      const mode = ALIASES[raw] || raw;
       if (mode && mode !== this.currentMode && this.panels[mode]) this.setMode(mode, false);
     });
 
@@ -25,6 +28,7 @@ class Tabs {
   }
 
   setMode(mode, updateUrl = true) {
+    mode = ALIASES[mode] || mode;
     if (!this.panels[mode]) return;
     this.currentMode = mode;
     this.tabs.forEach((x) => x.classList.toggle('active', x.dataset.mode === mode));

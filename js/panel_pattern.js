@@ -32,7 +32,7 @@ window.App.PatternPanel = class PatternPanel {
 
     const renderPatternBoard = () => {
       if (!artPatterns.items.length) {
-        patternBoard.innerHTML = '<p class="fav-empty">パターンはまだありません。<br>「＋ 作成」から定義してください。</p>';
+        patternBoard.innerHTML = '<p class="fav-empty">パターンはまだありません。<br>「作成」から定義してください。</p>';
         return;
       }
       const generators = [];
@@ -105,19 +105,20 @@ window.App.PatternPanel = class PatternPanel {
       const pat = artPatterns.find(id);
       if (!pat) return [];
       const items = [
-        { label: '📝 編集', onClick: () => patternEditModal.open(pat) },
-        { label: '⧉ 複製', onClick: () => artPatterns.duplicate(id) },
+        { label: '編集', icon: 'edit', onClick: () => patternEditModal.open(pat) },
+        { label: '複製', icon: 'copy', onClick: () => artPatterns.duplicate(id) },
       ];
       if (patternIsEffect(pat)) {
         for (const mode of ['whole', 'char', 'line']) {
           items.push({
             label: `技を適用（${PATTERN_MODE_LABELS[mode]}）`,
+            icon: 'in',
             onClick: () => applyPatternToOutput(pat, mode),
           });
         }
       } else {
         items.push({
-          label: '🎨 展開して作品に保存',
+          label: '展開して作品に保存', icon: 'art',
           onClick: () => {
             const { text } = PatternEngine.expand(pat.body, resolvePatternBody);
             if (!text) { Toast.show('展開結果が空です'); return; }
@@ -127,8 +128,14 @@ window.App.PatternPanel = class PatternPanel {
         });
       }
       items.push({
-        label: '削除',
-        onClick: () => { if (window.confirm(`パターン「${pat.name}」を削除しますか？`)) artPatterns.remove(id); },
+        label: '削除', icon: 'trash', danger: true,
+        onClick: () => {
+          const index = artPatterns.items.findIndex((p) => p.id === id);
+          const snapshot = { ...pat };
+          artPatterns.remove(id);
+          Toast.show(`パターン「${pat.name}」を削除しました`,
+            { onClick: () => artPatterns.insert(snapshot, index) });
+        },
       });
       return items;
     };

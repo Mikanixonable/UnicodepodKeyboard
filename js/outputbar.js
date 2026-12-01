@@ -1,64 +1,66 @@
+// The controls of the output area: inside the output box (undo/redo, bulk
+// mylist add/remove, clear) and the key row under it (copy/paste/caret/delete).
+
 (function () {
 
-const { openMenu } = window.App.Menu;
-const { distinctCodepoints } = window.App.Util;
 const MyListMenu = window.App.MyListMenu;
+const Toast = window.App.Toast;
+const { icon, armPress, bindRepeat, distinctCodepoints } = window.App.Util;
 
+const COPY_DONE_MS = 1100;
+
+// Returns { update, flashCopyDone }: update() refreshes undo/redo
+// availability after the output changed; flashCopyDone() shows the result of
+// a copy on the button itself.
 function init({ output, mylists }) {
   const $ = (s) => document.querySelector(s);
+  const undoBtn = $('#undo-btn');
+  const redoBtn = $('#redo-btn');
+  const copyBtn = $('#copy-btn');
 
-  $('#copy-btn').addEventListener('click', () => output.copy());
+  const update = () => {
+    undoBtn.disabled = !output.canUndo;
+    redoBtn.disabled = !output.canRedo;
+  };
+
+  const copyHtml = copyBtn.innerHTML;
+  let copyTimer;
+  const flashCopyDone = () => {
+    copyBtn.classList.add('done');
+    copyBtn.innerHTML = `${icon('check')}<span>コピー済</span>`;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copyBtn.classList.remove('done');
+      copyBtn.innerHTML = copyHtml;
+    }, COPY_DONE_MS);
+  };
+
+  copyBtn.addEventListener('click', () => output.copy());
   $('#paste-btn').addEventListener('click', () => output.paste());
-  $('#caret-left-btn').addEventListener('click', () => output.moveCaret(-1));
-  $('#caret-right-btn').addEventListener('click', () => output.moveCaret(1));
-  $('#caret-up-btn').addEventListener('click', () => output.moveCaretLine(-1));
-  $('#caret-down-btn').addEventListener('click', () => output.moveCaretLine(1));
-  $('#del-btn').addEventListener('click', () => output.deleteBackward());
-  $('#clear-btn').addEventListener('click', () => output.clearAll());
-  $('#undo-btn').addEventListener('click', () => output.undo());
-  $('#redo-btn').addEventListener('click', () => output.redo());
+  // press and hold repeats
+  bindRepeat($('#caret-left-btn'), () => output.moveCaret(-1));
+  bindRepeat($('#caret-right-btn'), () => output.moveCaret(1));
+  bindRepeat($('#caret-up-btn'), () => output.moveCaretLine(-1));
+  bindRepeat($('#caret-down-btn'), () => output.moveCaretLine(1));
+  bindRepeat($('#del-btn'), () => output.deleteBackward());
+  bindRepeat(undoBtn, () => { output.undo(); update(); });
+  bindRepeat(redoBtn, () => { output.redo(); update(); });
+  // two presses, like every delete
+  $('#clear-btn').addEventListener('click', (e) => armPress(e.currentTarget, () => {
+    output.clearAll();
+    Toast.show('全削除しました', { onClick: () => { output.undo(); update(); } });
+  }));
 
-  // Bulk add/remove: every distinct codepoint currently in the output area,
-  // to/from whichever mylist the user picks from the popup menu.
-  function openOutputMyListMenu(x, y, mode, align) {
-    MyListMenu.openForBulk(mylists, distinctCodepoints(output.ta.value), x, y, mode, align);
+  // Bulk add/remove: every distinct codepoint currently in the output area.
+  for (const [selector, mode] of [['#output-add-mylist-btn', 'add'], ['#output-remove-mylist-btn', 'remove']]) {
+    $(selector).addEventListener('click', (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      MyListMenu.openForBulk(mylists, distinctCodepoints(output.ta.value), r.right, r.bottom + 6, mode, 'right');
+    });
   }
-  $('#output-add-mylist-btn').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    openOutputMyListMenu(r.left, r.bottom + 6, 'add');
-  });
-  $('#output-remove-mylist-btn').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    openOutputMyListMenu(r.left, r.bottom + 6, 'remove');
-  });
 
-  // Mobile: the two buttons above are hidden (see .output-bar .btn-group in
-  // the max-width:768px media query) in favor of a single combined ★ button
-  // in the top bar; tapping it offers the 追加/削除 choice first, then
-  // chains into the same per-mylist menu as the desktop buttons. It sits at
-  // the top bar's right edge, so the menu is right-aligned (anchored at the
-  // button's right edge, hanging down-left) to match.
-  $('#mobile-mylist-btn').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = r.right, y = r.bottom + 6;
-    openMenu(x, y, [
-      { label: '★＋ 全て追加', onClick: () => openOutputMyListMenu(x, y, 'add', 'right') },
-      { label: '★－ 全て削除', onClick: () => openOutputMyListMenu(x, y, 'remove', 'right') },
-    ], { align: 'right' });
-  });
-
-  // Mobile: undo/redo are likewise hidden from .output-bar (see the
-  // max-width:768px media query) in favor of one combined ↺ button in the
-  // top bar, offering the choice first -- same pattern as ★ above. This one
-  // sits at the top bar's left edge, so the menu stays left-aligned (the
-  // default).
-  $('#mobile-undo-redo-btn').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    openMenu(r.left, r.bottom + 6, [
-      { label: '↶ 元に戻す', onClick: () => output.undo() },
-      { label: '↷ やり直す', onClick: () => output.redo() },
-    ]);
-  });
+  update();
+  return { update, flashCopyDone };
 }
 
 window.App = window.App || {};
