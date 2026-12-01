@@ -39,6 +39,15 @@
   }
 }
 
+/* narrow: the screen-edge swipes belong to the drawers. Where supported,
+   keep Chrome's overscroll history navigation from claiming them first. */
+@media (max-width: 1099.98px) {
+  html,
+  body {
+    overscroll-behavior-x: none;
+  }
+}
+
 /* ---------- narrow: 8 columns, tabs float at the bottom --------------------- */
 @media (max-width: 768px) {
   :root {

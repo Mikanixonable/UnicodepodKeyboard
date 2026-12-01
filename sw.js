@@ -11,7 +11,7 @@
 //    CACHE_VERSION bumps. Bump FONT_CACHE_VERSION whenever the contents of an
 //    existing font file change.
 const CACHE_PREFIX = 'unicodepod-';
-const CACHE_VERSION = 'v14';
+const CACHE_VERSION = 'v15';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const FONT_CACHE_VERSION = 'v2';
 const FONT_CACHE_NAME = `${CACHE_PREFIX}fonts-${FONT_CACHE_VERSION}`;

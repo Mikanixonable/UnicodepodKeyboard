@@ -321,7 +321,7 @@ localStorage への永続化を持つか、購読可能な状態（`subscribe`/`
 - [js/outputbar.js](js/outputbar.js): 出力部の操作（Undo/Redo・一括登録・全削除と、コピー・貼り付け・カーソル・1字削除）。
 - [js/tabs.js](js/tabs.js): メインタブ（符号表/文字リスト/Unicode Art/文字変換）の切り替えと URL 同期。以前の `mode` 値も受け付ける。
 - [js/displaysettings.js](js/displaysettings.js): 左ドックのフォント/テーマ/表示スイッチと、セグメントのレンズ。
-- [js/mobilelayout.js](js/mobilelayout.js): 左右ドックの引き出し開閉（幅 1100px 以上は常設）。
+- [js/mobilelayout.js](js/mobilelayout.js): 左右ドックの引き出し開閉（幅 1100px 以上は常設。狭い画面では上部ボタンまたは画面端スワイプで開く）。
 - [js/menu.js](js/menu.js): 共有コンテキストメニュー（見出し、チェック項目、2 回押しの削除項目）。
 
 ### 5. 接続層
