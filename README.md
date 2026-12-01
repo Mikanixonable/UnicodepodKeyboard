@@ -308,7 +308,7 @@ localStorage への永続化を持つか、購読可能な状態（`subscribe`/`
 
 - [js/board.js](js/board.js)（旧 charboard.js + tileboard.js を統合）: 文字セル/タイルの描画（`renderChars`）と、長押し・右クリック・タップの共通ハンドラ（`bindChars`/`bindTiles`）。文字リスト、作品、パターン工房の表示がこれを使う。
 - [js/legend.js](js/legend.js): 色分けモードの切替と凡例（左ドック）。右ドックの絞り込みも同じ凡例を使う。
-- [js/blockheader.js](js/blockheader.js): 符号表に重なるブロック名ヘッダー（現在のブロックと先頭のコードポイント。押すと右ドックを開く）。ブロック一覧 `<li>` の構築ヘルパー（`buildBlockList` 等）は js/blocksidebar.js と共有するためここに置く。
+- [js/blockheader.js](js/blockheader.js): 符号表に重なるブロック名ヘッダー（現在のブロックと先頭のコードポイント。ブロック名側は右ドック、コードポイント側は16進キーボード付きの入力パネルを開く）。ブロック一覧 `<li>` の構築ヘルパー（`buildBlockList` 等）は js/blocksidebar.js と共有するためここに置く。
 - [js/blocksidebar.js](js/blocksidebar.js): 右の移動ドック。ブロック名・コードポイント・文字の検索と、ブロック一覧（「全て」「お気に入り」）。旧 blocks.js の3分割のひとつ。
 - [js/grid.js](js/grid.js): 「符号表」タブの仮想スクロールグリッド。セル描画、長押し/右クリックメニュー、現在位置へのジャンプを担当する。
 - [js/modal.js](js/modal.js): 文字詳細モーダル。名称、分類、UTF-8/UTF-16、前後移動、マイリスト操作を担当する。

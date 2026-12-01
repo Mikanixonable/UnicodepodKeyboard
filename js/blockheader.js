@@ -7,7 +7,7 @@
 (function () {
 
 const D = window.App.Data;
-const { escapeHtml, bindLongPressMenu } = window.App.Util;
+const { escapeHtml, bindLongPressMenu, icon } = window.App.Util;
 
 function planeLabel(p) {
   const { ja, en } = D.planeInfo(p);
@@ -167,13 +167,17 @@ function wirePlaneJump(container, planeHeaders, { scrollTo, extraButtons = [] } 
   }
 }
 
-// Current position over the table: one joined capsule. Both halves open the
-// move sidebar; the code point half also focuses its search field.
+// Current position over the table: one joined capsule. The block-name half
+// opens the move sidebar; the code point half expands a dedicated hex input.
 class BlockHeader {
-  constructor(root, { colorMode, onOpen }) {
+  constructor(root, { colorMode, onOpen, onJump }) {
     this.colorMode = colorMode;
+    this.onJump = onJump;
     this.current = null;
     this.currentBlock = null;
+    const keys = [...'0123456789ABCDEF']
+      .map((digit) => `<button type="button" class="cp-key pad-key" data-digit="${digit}">${digit}</button>`)
+      .join('');
     root.innerHTML = `
       <div class="here">
         <button type="button" class="here-name" title="ブロック一覧を開く">
@@ -181,15 +185,135 @@ class BlockHeader {
           <span class="name-ja">—</span>
           <span class="name-en"></span>
         </button>
-        <button type="button" class="here-jump" title="番号・名前・文字で移動">U+0000</button>
-      </div>`;
+        <button type="button" class="here-jump" title="コードポイントを入力して移動" aria-expanded="false" aria-controls="cp-jump-panel">U+0000</button>
+      </div>
+      <form class="cp-jump" id="cp-jump-panel" autocomplete="off" hidden>
+        <div class="cp-input-row">
+          <span class="cp-prefix">U+</span>
+          <input type="text" class="cp-input" inputmode="none" maxlength="6" placeholder="0000" aria-label="移動先のコードポイント（16進数）" spellcheck="false">
+          <button type="button" class="cp-backspace icon-btn sm" title="1字削除" aria-label="1字削除">${icon('del')}</button>
+        </div>
+        <div class="cp-keypad" role="group" aria-label="16進キーボード">${keys}</div>
+        <p class="cp-error" aria-live="polite" hidden>収録範囲外のコードポイントです</p>
+        <div class="cp-jump-actions">
+          <button type="button" class="cp-clear capsule sm">クリア</button>
+          <span class="spacer"></span>
+          <button type="submit" class="cp-go capsule sm" disabled>移動</button>
+        </div>
+      </form>`;
     this.swatchEl = root.querySelector('.swatch');
     this.nameJaEl = root.querySelector('.name-ja');
     this.nameEnEl = root.querySelector('.name-en');
     this.jumpEl = root.querySelector('.here-jump');
-    root.querySelector('.here-name').addEventListener('click', () => onOpen(false));
-    this.jumpEl.addEventListener('click', () => onOpen(true));
+    this.jumpPanel = root.querySelector('.cp-jump');
+    this.input = root.querySelector('.cp-input');
+    this.keypadEl = root.querySelector('.cp-keypad');
+    this.errorEl = root.querySelector('.cp-error');
+    this.goEl = root.querySelector('.cp-go');
+
+    root.querySelector('.here-name').addEventListener('click', () => {
+      this.closeJump();
+      onOpen();
+    });
+    this.jumpEl.addEventListener('click', () => this.toggleJump());
+    this.jumpPanel.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitJump();
+    });
+    this.input.addEventListener('input', () => this.cleanInput());
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeJump();
+      }
+    });
+    this.keypadEl.addEventListener('click', (e) => {
+      const key = e.target.closest('[data-digit]');
+      if (key) this.insertDigit(key.dataset.digit);
+    });
+    root.querySelector('.cp-backspace').addEventListener('click', () => this.backspace());
+    root.querySelector('.cp-clear').addEventListener('click', () => {
+      this.input.value = '';
+      this.updateJumpState();
+      this.input.focus({ preventScroll: true });
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.jumpPanel.hidden && !root.contains(e.target)) this.closeJump();
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !this.jumpPanel.hidden && !e.defaultPrevented) {
+        e.preventDefault();
+        this.closeJump();
+      }
+    });
     this.colorMode.subscribe(() => this.applyColor());
+  }
+
+  toggleJump() {
+    if (this.jumpPanel.hidden) this.openJump();
+    else this.closeJump();
+  }
+
+  openJump() {
+    this.jumpPanel.hidden = false;
+    this.jumpEl.setAttribute('aria-expanded', 'true');
+    this.input.value = '';
+    this.updateJumpState();
+    requestAnimationFrame(() => {
+      if (!this.jumpPanel.hidden) this.input.focus({ preventScroll: true });
+    });
+  }
+
+  closeJump() {
+    this.jumpPanel.hidden = true;
+    this.jumpEl.setAttribute('aria-expanded', 'false');
+    this.input.blur();
+  }
+
+  cleanInput() {
+    const cleaned = this.input.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+    if (this.input.value !== cleaned) this.input.value = cleaned;
+    this.updateJumpState();
+  }
+
+  insertDigit(digit) {
+    const input = this.input;
+    input.focus({ preventScroll: true });
+    const value = input.value;
+    const start = Math.min(input.selectionStart ?? value.length, value.length);
+    const end = Math.min(input.selectionEnd ?? value.length, value.length);
+    input.value = (value.slice(0, start) + digit + value.slice(end)).slice(0, 6);
+    const caret = Math.min(start + 1, input.value.length);
+    input.setSelectionRange(caret, caret);
+    this.updateJumpState();
+  }
+
+  backspace() {
+    const input = this.input;
+    input.focus({ preventScroll: true });
+    const value = input.value;
+    let start = Math.min(input.selectionStart ?? value.length, value.length);
+    let end = Math.min(input.selectionEnd ?? value.length, value.length);
+    if (start === end && start > 0) start -= 1;
+    input.value = value.slice(0, start) + value.slice(end);
+    input.setSelectionRange(start, start);
+    this.updateJumpState();
+  }
+
+  updateJumpState() {
+    const value = this.input.value;
+    const cp = value ? parseInt(value, 16) : null;
+    const valid = cp != null && D.inScope(cp);
+    this.goEl.disabled = !valid;
+    this.input.setAttribute('aria-invalid', String(!!value && !valid));
+    this.errorEl.hidden = !value || valid;
+  }
+
+  submitJump() {
+    if (this.goEl.disabled) return;
+    const cp = parseInt(this.input.value, 16);
+    this.closeJump();
+    if (this.onJump) this.onJump(cp);
   }
 
   applyColor() {

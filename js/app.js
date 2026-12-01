@@ -78,7 +78,8 @@ async function main() {
   });
   const header = new BlockHeader($('#block-header'), {
     colorMode,
-    onOpen: (focusSearch) => drawers.openRight(focusSearch),
+    onOpen: () => drawers.openRight(),
+    onJump: (cp) => revealInAll && revealInAll(cp),
   });
   // The move sidebar is reachable from any tab, so jumping also switches to
   // 符号表 and closes the drawer it was picked from.
