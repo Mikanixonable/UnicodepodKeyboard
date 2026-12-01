@@ -28,7 +28,8 @@
   --cols: 16;
   /* glyph font: default follows the OS; toggled to Noto via [data-font] */
   --font-glyph: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    "Noto Sans", "Noto Sans CJK JP", "Noto Color Emoji", sans-serif;
+    "Noto Sans", "Noto Sans CJK JP", "Noto Color Emoji",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 
   /* attribute-group colors: shared by grid cells and the block picker swatch.
      Aurora (glowing teal/green/blue/violet) mixed with earthy tones
@@ -84,7 +85,8 @@
     "Noto Sans Linear B", "Noto Sans Linear A", "Noto Sans Cypro-Minoan",
     "Noto Sans Gothic", "Noto Sans Old Italic", "Noto Sans Runic",
     "Noto Sans Anatolian Hieroglyphs", "Noto Sans Nushu",
-    "Noto Color Emoji", "Noto Sans Historic", sans-serif;
+    "Noto Color Emoji", "Noto Sans Historic",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 }
 
 /* Extended stack: bundles ~85 script-specific Noto fonts for rare/historic
@@ -130,7 +132,8 @@
     "Noto Sans Medefaidrin", "Noto Sans Miao", "Noto Sans Duployan",
     "Noto Serif Nyiakeng Puachue Hmong", "Noto Sans Wancho", "Noto Sans Mende Kikakui",
     "Noto Sans Adlam", "Noto Sans SignWriting", "Noto Sans Tai Viet",
-    "Noto Color Emoji", "Noto Sans Historic", sans-serif;
+    "Noto Color Emoji", "Noto Sans Historic",
+    "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
 }
 
 @media (prefers-color-scheme: light) {
