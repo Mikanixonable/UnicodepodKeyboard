@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目盛りスクロールバー — デザインリファレンス</title>
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/blocksidebar.css">
+<style>
+/* ---------- mock frame (not part of the proposal) ------------------------- */
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.demo {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+.dock-frame {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  height: min(780px, calc(100vh - 48px));
+  padding: 8px;
+  border-radius: 28px;
+  background: var(--fill-1);
+}
+.dock-caption {
+  flex: none;
+  padding: 8px 12px 10px;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.notes {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: .82rem;
+  line-height: 1.85;
+}
+.notes h1 { font-size: 1.05rem; margin: 0 0 .6em; }
+.notes h2 { font-size: .86rem; margin: 1.6em 0 .3em; color: var(--muted); }
+.notes ul { margin: .3em 0; padding-left: 1.3em; }
+.notes code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--fill-2);
+  font-size: .76rem;
+}
+.notes .variant {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: var(--R);
+  background: var(--fill-1);
+}
+
+/* ---------- the proposal: scrubber ---------------------------------------- */
+.scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* the native scrollbar is replaced by the scrubber; the content makes
+   room for the scrubber's hit strip so taps on items stay reachable */
+.scroll-wrap .block-scroll {
+  scrollbar-width: none;
+}
+
+.scroll-wrap .block-list {
+  padding-right: 20px;
+}
+.scroll-wrap .block-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* rail: a slim strip pinned to the right edge, widening on hover/drag */
+.scrubber {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 3;
+  width: 22px;              /* hit area; visuals are slimmer */
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.scrub-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--fill-2);
+  opacity: .55;
+  transition: opacity .18s, width .18s;
+}
+
+.scrubber:hover .scrub-rail,
+.scrubber.scrubbing .scrub-rail {
+  width: 6px;
+  opacity: 1;
+}
+
+/* ticks: thin seeds of fill, length tells major (plane) from minor.
+   Like the glass rule, they are fills, not drawn lines. */
+.scrub-tick {
+  position: absolute;
+  right: 3px;
+  height: 2px;
+  width: 6px;
+  border-radius: 1px;
+  background: var(--muted);
+  opacity: .5;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.scrub-tick.major {
+  width: 10px;
+  opacity: .95;
+  background: var(--text);
+}
+
+.scrub-tick-label {
+  position: absolute;
+  right: 16px;
+  color: var(--muted);
+  font-size: .58rem;
+  font-weight: 650;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity .18s;
+  pointer-events: none;
+}
+
+.scrubber:hover .scrub-tick-label,
+.scrubber.scrubbing .scrub-tick-label {
+  opacity: 1;
+}
+
+/* the handle: a pill you can grab, fixed size (photo-app style),
+   solid while it is the thing you hold */
+.scrub-thumb {
+  position: absolute;
+  right: 1px;
+  width: 10px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  transform: translateY(0);
+  transition: background-color .15s;
+  pointer-events: none;
+}
+
+.scrubber:hover .scrub-thumb {
+  background: var(--muted);
+}
+
+.scrubber.scrubbing .scrub-thumb {
+  background: var(--solid);
+}
+
+/* scrub bubble: what photos apps show as the date — here the block name */
+.scrub-bubble {
+  position: absolute;
+  right: 28px;
+  max-width: 200px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  box-shadow: 0 10px 30px #0005;
+  font-size: .74rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.scrub-bubble .bubble-en {
+  margin-left: 7px;
+  color: var(--muted);
+  font-size: .62rem;
+  font-weight: 400;
+}
+</style>
+</head>
+<body>
+<div class="demo">
+
+  <div class="dock-frame">
+    <div class="dock-caption">移動と検索</div>
+    <div class="block-sidebar">
+      <form class="block-search-form" role="search" autocomplete="off" onsubmit="return false">
+        <input type="text" class="block-search" placeholder="ブロック名・番号・文字" spellcheck="false">
+      </form>
+      <div class="scroll-wrap">
+        <div class="block-scroll">
+          <ul class="block-list" role="listbox"></ul>
+        </div>
+        <div class="scrubber" hidden>
+          <div class="scrub-rail"></div>
+          <div class="scrub-thumb"></div>
+          <div class="scrub-bubble" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>目盛りスクロールバー（スクラバー）— デザインリファレンス</h1>
+    <p>
+      左のドックは実物大のモックです。写真管理アプリ（Google フォトや Apple フォトの
+      スクロールスクラバー、Picasa のタイムライン）の作法を、このアプリの設計言語
+      （塗りで区切る・色は意味がある所だけ・浮く層だけガラス）に翻訳しています。
+    </p>
+
+    <h2>操作</h2>
+    <ul>
+      <li><b>クリック/タップ</b>: レールのその位置まで一覧がジャンプする。太い目盛り（平面の境界）を狙うとその面の先頭へ。</li>
+      <li><b>ドラッグ</b>: レール上のどこを掴んでもそのままスクラブできる。掴んでいる間はハンドルが白黒反転し、現在位置のブロック名がバブルで追従する（フォトアプリの日付バブルに相当）。</li>
+      <li><b>ホバー</b>: レールが少し太くなり、面のラベルが薄く現れる。何もしない時は静かに退く。</li>
+    </ul>
+
+    <h2>目盛りの意味</h2>
+    <ul>
+      <li><b>太い目盛り（長）</b>: 面の境界（第0面・第1面・第2面・第3面・第14面）。位置は実際のスクロール位置に比例する。</li>
+      <li><b>細い目盛り（短）</b>: スクロール量を等分した定規の目盛り。位置の目安で、意味は持たない。</li>
+      <li><b>ハンドル（丸いピル）</b>: 現在のスクロール位置。フォトアプリ同様、可変長ではなく掴みやすい固定サイズ。</li>
+    </ul>
+
+    <h2>実装するときの論点</h2>
+    <ul>
+      <li>ネイティブのスクロールバーはこの領域では隠し、スクラバーに一本化する（2 つ並ぶとノイズ）。</li>
+      <li>目盛り位置はリストの実高さから計算するため、検索フィルタ・色分けフィルタ・「お気に入り」タブで内容が変わるたびに再計算が要る。絞り込み中は面の境界が意味をなさないので、<b>太い目盛りとラベルは「全て」タブの無フィルタ時だけ出す</b>のが素直。</li>
+      <li>スクロール不要な短いリストではスクラバー自体を出さない。</li>
+      <li>バブルのブロック名は、目標スクロール位置にあるブロックをキャッシュしたオフセット表から引く（343 件なので毎回の走査でも十分軽い）。</li>
+    </ul>
+
+    <div class="variant">
+      <b>却下した代替案</b><br>
+      ・サムネイル/ミニマップ方式（VS Code 風）: ブロック一覧は文字情報なので縮小しても視認できず、密度の表現にしかならない。<br>
+      ・目盛りをブロックごとに打つ: 343 本は密すぎて定規として読めない。<br>
+      ・プロポーショナルな（高さが可変の）サム: ドラッグの掴み心地が位置によって変わるため、フォトアプリ同様の固定サイズに。
+    </div>
+  </div>
+</div>
+
+<script src="../data/blocks.js"></script>
+<script src="../data/block_names_ja.js"></script>
+<script>
+(function () {
+  const blocks = window.UNICODE_BLOCKS;
+  const ja = window.UNICODE_BLOCK_NAMES_JA || {};
+  const list = document.querySelector('.block-list');
+  const scrollEl = document.querySelector('.block-scroll');
+  const scrubber = document.querySelector('.scrubber');
+  const rail = document.querySelector('.scrub-rail');
+  const thumb = document.querySelector('.scrub-thumb');
+  const bubble = document.querySelector('.scrub-bubble');
+
+  const hex = (cp) => cp.toString(16).toUpperCase().padStart(4, '0');
+
+  // ---- build the same list as the real dock (plane headers + block items) --
+  let lastPlane = null;
+  const planeHeaderEls = [];
+  for (const b of blocks) {
+    const plane = b.s >>> 16;
+    if (plane !== lastPlane) {
+      lastPlane = plane;
+      const h = document.createElement('li');
+      h.className = 'plane-header';
+      h.textContent = `第${plane}面`;
+      h.dataset.plane = plane;
+      list.appendChild(h);
+      planeHeaderEls.push(h);
+    }
+    const li = document.createElement('li');
+    li.className = 'block-item';
+    const nameJa = ja[b.n] || '';
+    const range = `U+${hex(b.s)}–U+${hex(b.e)}`;
+    li.innerHTML =
+      `<div class="block-item-head">` +
+        `<span class="block-item-name">` +
+          `<span class="name-ja">${nameJa || b.n}</span>` +
+          (nameJa ? `<span class="name-en">${b.n}</span>` : '') +
+          `<span class="block-item-range">${range}</span>` +
+        `</span>` +
+      `</div>`;
+    li.addEventListener('click', () => {
+      list.querySelectorAll('.block-item.active').forEach((x) => x.classList.remove('active'));
+      li.classList.add('active');
+    });
+    list.appendChild(li);
+  }
+
+  // ---- scrubber -------------------------------------------------------------
+  const THUMB_H = 30;
+  const MINOR_DIVISIONS = 32;   // ruler ticks: scrollable range / 32
+  const MAJOR_CLEAR_PX = 12;    // hide minor ticks crowding a major tick
+
+  let maxScroll = 0;
+  let railH = 0;
+  let itemOffsets = [];         // [{ top, ja, en }] for the bubble lookup
+
+  function measure() {
+    maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    scrubber.hidden = maxScroll <= 0;
+    railH = scrubber.clientHeight;
+    itemOffsets = [...list.querySelectorAll('.block-item')].map((el) => ({
+      top: el.offsetTop,
+      ja: el.querySelector('.name-ja').textContent,
+      en: el.querySelector('.name-en')?.textContent || '',
+    }));
+  }
+
+  // scroll fraction <-> rail y, exact at both ends
+  const fracToY = (f) => f * (railH - THUMB_H);
+  const yToFrac = (y) => Math.min(1, Math.max(0, (y - THUMB_H / 2) / (railH - THUMB_H)));
+
+  function placeThumb() {
+    const f = maxScroll ? scrollEl.scrollTop / maxScroll : 0;
+    thumb.style.top = `${fracToY(f)}px`;
+  }
+
+  function buildTicks() {
+    scrubber.querySelectorAll('.scrub-tick, .scrub-tick-label').forEach((x) => x.remove());
+    if (maxScroll <= 0) return;
+    const majors = [];
+    for (const h of planeHeaderEls) {
+      // fraction that scrolls this header to the top of the viewport
+      const f = Math.min(1, h.offsetTop / maxScroll);
+      majors.push({ f, plane: h.dataset.plane });
+    }
+    for (const { f, plane } of majors) {
+      const y = fracToY(f) + THUMB_H / 2;
+      const tick = document.createElement('i');
+      tick.className = 'scrub-tick major';
+      tick.style.top = `${y}px`;
+      scrubber.appendChild(tick);
+      const label = document.createElement('i');
+      label.className = 'scrub-tick-label';
+      label.style.top = `${y}px`;
+      label.textContent = `第${plane}面`;
+      scrubber.appendChild(label);
+    }
+    for (let i = 1; i < MINOR_DIVISIONS; i++) {
+      const f = i / MINOR_DIVISIONS;
+      const y = fracToY(f) + THUMB_H / 2;
+      if (majors.some((m) => Math.abs((fracToY(m.f) + THUMB_H / 2) - y) < MAJOR_CLEAR_PX)) continue;
+      const tick = document.createElement('i');
+      tick.className = 'scrub-tick';
+      tick.style.top = `${y}px`;
+      scrubber.appendChild(tick);
+    }
+  }
+
+  function blockAt(scrollTop) {
+    let hit = itemOffsets[0];
+    for (const it of itemOffsets) {
+      if (it.top <= scrollTop + 4) hit = it;
+      else break;
+    }
+    return hit;
+  }
+
+  function showBubble() {
+    const b = blockAt(scrollEl.scrollTop);
+    if (!b) return;
+    bubble.innerHTML = `${b.ja}${b.en ? `<span class="bubble-en">${b.en}</span>` : ''}`;
+    bubble.style.top = `${fracToY(maxScroll ? scrollEl.scrollTop / maxScroll : 0) + THUMB_H / 2}px`;
+    bubble.hidden = false;
+  }
+
+  function scrubTo(clientY) {
+    const rect = scrubber.getBoundingClientRect();
+    scrollEl.scrollTop = yToFrac(clientY - rect.top) * maxScroll;
+    showBubble();
+  }
+
+  scrubber.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    scrubber.setPointerCapture(e.pointerId);
+    scrubber.classList.add('scrubbing');
+    scrubTo(e.clientY);
+  });
+  scrubber.addEventListener('pointermove', (e) => {
+    if (scrubber.classList.contains('scrubbing')) scrubTo(e.clientY);
+  });
+  const endScrub = () => {
+    scrubber.classList.remove('scrubbing');
+    bubble.hidden = true;
+  };
+  scrubber.addEventListener('pointerup', endScrub);
+  scrubber.addEventListener('pointercancel', endScrub);
+
+  let raf = 0;
+  scrollEl.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      placeThumb();
+      if (scrubber.classList.contains('scrubbing')) showBubble();
+    });
+  }, { passive: true });
+
+  new ResizeObserver(() => { measure(); buildTicks(); placeThumb(); })
+    .observe(document.querySelector('.scroll-wrap'));
+
+  measure();
+  buildTicks();
+  placeThumb();
+})();
+</script>
+</body>
+</html>
