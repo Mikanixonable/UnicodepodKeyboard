@@ -7,11 +7,17 @@
   flex-direction: column;
 }
 
+/* the tab bar floats over the bottom of the input area at every width */
 .mode-tabs {
-  flex: none;
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex;
   justify-content: center;
-  padding: 0 10px 4px;
+  padding: 0 10px;
+  pointer-events: none;
 }
 
 .tab-bar {
@@ -19,12 +25,9 @@
   max-width: 100%;
   padding: 5px;
   gap: 2px;
-  background: var(--fill-1);
-}
-
-/* on wide screens the tabs sit in the flow, so no blur behind them */
-.tab-bar::before {
-  display: none;
+  pointer-events: auto;
+  background: transparent;
+  box-shadow: 0 10px 30px #0005;
 }
 
 .tab-bar .seg-lens {
@@ -33,23 +36,16 @@
 }
 
 .tab-bar > button {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: var(--btn);
   height: 38px;
-  padding: 0;
+  padding: 0 12px;
+  overflow: hidden;
 }
 
-/* only the selected tab spells out its name */
 .mode-tab > span {
-  display: none;
-}
-
-.mode-tab.active {
-  padding: 0 16px;
-}
-
-.mode-tab.active > span {
-  display: inline;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .panels {

@@ -48,12 +48,11 @@
   }
 }
 
-/* ---------- narrow: 8 columns, tabs float at the bottom --------------------- */
+/* ---------- narrow: 8 columns -------------------------------------------- */
 @media (max-width: 768px) {
   :root {
     /* grid.js switches the row model to match (D.setCols) */
     --cols: 8;
-    --grid-pad-bottom: 68px;
   }
 
   #output {
@@ -62,38 +61,9 @@
     font-size: .8rem;
   }
 
-  .mode-tabs {
-    position: absolute;
-    z-index: 6;
-    left: 0;
-    right: 0;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    padding: 0 10px;
-    pointer-events: none;
-  }
-
-  .tab-bar {
-    pointer-events: auto;
-    background: transparent;
-    box-shadow: 0 10px 30px #0005;
-  }
-
-  .tab-bar::before {
-    display: block;
-  }
-
   .tab-bar > button {
     height: var(--btn);
-  }
-
-  .fav-board,
-  .art-board,
-  .pattern-board {
-    padding-bottom: 76px;
-  }
-
-  #panel-convert .convert-form {
-    padding-bottom: 76px;
+    padding: 0 8px;
   }
 
   .art-grid {

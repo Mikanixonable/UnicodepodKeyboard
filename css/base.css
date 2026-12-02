@@ -31,7 +31,7 @@
   --spring: cubic-bezier(.3, 1.06, .45, 1);
   --app-width: 900px;
   --grid-pad-top: 50px;
-  --grid-pad-bottom: 0px;
+  --grid-pad-bottom: 68px;
   --cell-size: 56px;
   /* codepoints per row in the boards; the table follows via D.setCols() */
   --cols: 16;

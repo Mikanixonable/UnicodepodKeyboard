@@ -58,6 +58,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* room for the floating tab bar */
+  padding-bottom: 76px;
 }
 
 /* same cells as the table */

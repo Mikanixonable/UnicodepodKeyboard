@@ -3,7 +3,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 10px 14px;
+  /* large bottom padding: room for the floating tab bar */
+  padding: 4px 10px 76px;
 }
 
 /* the style picker button: name over a sample, so the current style is
